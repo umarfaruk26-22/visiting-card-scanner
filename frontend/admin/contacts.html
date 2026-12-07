@@ -68,10 +68,14 @@
                 <button id="apply-filters-btn" class="btn btn-primary btn-sm" type="button">Apply</button>
                 <button id="clear-filters-btn" class="btn btn-secondary btn-sm" type="button">Reset</button>
               </div>
-              <div style="display:flex;flex-wrap:wrap;gap:8px;">
+              <div style="display:flex;flex-wrap:wrap;gap:8px;align-items:center;">
+                <select id="contacts-export-format" class="form-control" style="width:auto;min-height:36px;padding:4px 10px;font-size:13px;">
+                  <option value="xlsx">Excel (.xlsx)</option>
+                  <option value="csv">CSV (.csv)</option>
+                </select>
                 <button id="export-selected-btn" class="btn btn-secondary btn-sm" type="button" disabled>Export Selected (0)</button>
                 <button id="export-filtered-btn" class="btn btn-secondary btn-sm" type="button">Export Filtered</button>
-                <button id="export-all-btn" class="btn btn-success btn-sm" type="button">Export All Excel</button>
+                <button id="export-all-btn" class="btn btn-success btn-sm" type="button">Export All</button>
               </div>
             </div>
           </div>

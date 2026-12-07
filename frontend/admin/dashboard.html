@@ -49,15 +49,19 @@
           </div>
         </section>
 
-        <!-- Quick Actions & Excel Export -->
+        <!-- Quick Actions & Excel / CSV Export -->
         <section class="card" style="margin-bottom:20px;">
           <div class="card-header">
-            <div class="card-title">Quick Actions &amp; Excel Export</div>
+            <div class="card-title">Quick Actions &amp; Export (Fixed Fields)</div>
+            <select id="dash-export-format" class="form-control" style="width:auto;min-height:36px;padding:4px 10px;">
+              <option value="xlsx">Excel (.xlsx)</option>
+              <option value="csv">CSV (.csv)</option>
+            </select>
           </div>
           <div class="quick-actions-grid">
             <a href="/admin/scanner.html" class="btn btn-primary">Scan Visiting Card</a>
             <a href="/admin/contacts.html?add=1" class="btn btn-secondary">Add New Contact</a>
-            <button class="btn btn-secondary" data-export-scope="all" type="button">Export All Excel</button>
+            <button class="btn btn-secondary" data-export-scope="all" type="button">Export All</button>
             <button class="btn btn-secondary" data-export-scope="verified" type="button">Export Verified</button>
             <button class="btn btn-secondary" data-export-scope="pending" type="button">Export Pending</button>
           </div>
@@ -70,7 +74,7 @@
               <label class="form-label" for="exp-to">Date To</label>
               <input id="exp-to" class="form-control" type="date" />
             </div>
-            <button id="exp-date-btn" class="btn btn-secondary" type="button">Export Date-wise Excel</button>
+            <button id="exp-date-btn" class="btn btn-secondary" type="button">Export Date-wise</button>
           </div>
         </section>
 

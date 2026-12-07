@@ -159,7 +159,7 @@ def test_full_end_to_end_workflow_and_cleanup(tmp_path: Path):
             assert hist_resp.status_code == 200
             assert hist_resp.json()["total"] >= 1
 
-            # 9. Excel Export formatting checks (OpenPyXL)
+            # 9. Excel & CSV Export strict fixed-column checks
             xlsx_resp = client.post(
                 "/api/export/selected",
                 headers=headers,
@@ -174,8 +174,50 @@ def test_full_end_to_end_workflow_and_cleanup(tmp_path: Path):
             # Mobile stored as text preserving +91
             assert ws["E2"].value == "+91 98230 12345"
             assert ws["E2"].number_format == "@"
-            # Empty optional field remains blank (None)
+            # Empty optional field remains blank (None) and never shifts subsequent columns
             assert ws["I2"].value is None  # Alternate Email
+            assert ws["U2"].value == "verified"  # Verification Status strictly at col U (21)
+
+            # CSV export with missing middle fields, commas, and newlines must remain fixed in 24 columns
+            sparse_resp = client.post(
+                "/api/contacts",
+                headers=headers,
+                json={
+                    "company_name": "GALAXY Security Solution",
+                    "mobile_number": "9824537861",
+                    "address": "Ashram Road,\nAhmedabad, 380009",
+                    "other_details": "CCTV Camera,\nLaser Printer",
+                    "verification_status": "verified",
+                    "force_create": True,
+                },
+            )
+            assert sparse_resp.status_code == 201
+            sparse_id = sparse_resp.json()["id"]
+            created_card_ids.append(sparse_id)
+
+            csv_resp = client.post(
+                "/api/export/selected?format=csv",
+                headers=headers,
+                json={"card_ids": [card_id, sparse_id]},
+            )
+            assert csv_resp.status_code == 200
+            import csv as _csv
+            from io import StringIO as _StringIO
+            rows = list(_csv.reader(_StringIO(csv_resp.content.decode("utf-8-sig"))))
+            assert len(rows) == 3  # 1 header + 2 contact rows
+            assert len(rows[0]) == 24
+            assert len(rows[1]) == 24
+            assert len(rows[2]) == 24
+            # Sparse card: full_name (idx 1) is blank, company_name strictly at idx 3, mobile at idx 4, address flattened at idx 10
+            sparse_row = next(r for r in rows[1:] if r[0] == str(sparse_id))
+            assert sparse_row[1] == ""
+            assert sparse_row[2] == ""
+            assert sparse_row[3] == "GALAXY Security Solution"
+            assert sparse_row[4] == "9824537861"
+            assert sparse_row[7] == ""
+            assert sparse_row[10] == "Ashram Road, Ahmedabad, 380009"
+            assert sparse_row[19] == "CCTV Camera, | Laser Printer"
+            assert sparse_row[20] == "verified"
         finally:
             for cid in created_card_ids:
                 client.delete(f"/api/contacts/{cid}", headers=headers)

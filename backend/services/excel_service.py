@@ -1,6 +1,7 @@
-"""OpenPyXL Excel (.xlsx) export service for visiting card contacts."""
+"""OpenPyXL (.xlsx) and strict fixed-column CSV export service for visiting card contacts."""
 
-from io import BytesIO
+import csv
+from io import BytesIO, StringIO
 from typing import Sequence
 
 from openpyxl import Workbook
@@ -38,8 +39,21 @@ EXCEL_COLUMNS = [
 ]
 
 
+def _flatten_text(value: object, attr_name: str) -> str:
+    """Normalize multiline/tabbed text so every contact remains strictly in one row and column."""
+    text = str(value).replace("\r\n", "\n").replace("\r", "\n").replace("\t", " ")
+    if "\n" in text:
+        if attr_name == "address":
+            parts = [part.strip(" ,") for part in text.split("\n") if part.strip(" ,")]
+            text = ", ".join(parts)
+        else:
+            parts = [part.strip() for part in text.split("\n") if part.strip()]
+            text = " | ".join(parts)
+    return text.strip()
+
+
 def build_contacts_workbook_bytes(cards: Sequence[VisitingCard]) -> bytes:
-    """Generate a formatted .xlsx workbook containing one visiting card per row."""
+    """Generate a formatted .xlsx workbook with strict fixed columns (one contact per row)."""
     wb = Workbook()
     ws = wb.active
     ws.title = "Visiting Cards"
@@ -50,7 +64,7 @@ def build_contacts_workbook_bytes(cards: Sequence[VisitingCard]) -> bytes:
     body_font = Font(name="Calibri", size=10, color="111827")
     body_align = Alignment(horizontal="left", vertical="center", wrap_text=False)
 
-    # Header row
+    # Fixed Header row
     ws.row_dimensions[1].height = 24
     for col_idx, (heading, _, _) in enumerate(EXCEL_COLUMNS, start=1):
         cell = ws.cell(row=1, column=col_idx, value=heading)
@@ -58,7 +72,7 @@ def build_contacts_workbook_bytes(cards: Sequence[VisitingCard]) -> bytes:
         cell.fill = header_fill
         cell.alignment = header_align
 
-    # Data rows
+    # Data rows — always write every fixed column 1..N so values never shift columns
     for row_idx, card in enumerate(cards, start=2):
         ws.row_dimensions[row_idx].height = 20
         for col_idx, (_, attr_name, fmt_type) in enumerate(EXCEL_COLUMNS, start=1):
@@ -73,13 +87,13 @@ def build_contacts_workbook_bytes(cards: Sequence[VisitingCard]) -> bytes:
                 cell.number_format = "yyyy-mm-dd hh:mm"
             elif fmt_type == "text":
                 # Explicitly store as text so +91 and leading zeros are preserved
-                cell = ws.cell(row=row_idx, column=col_idx, value=str(raw_val))
+                cell = ws.cell(row=row_idx, column=col_idx, value=_flatten_text(raw_val, attr_name))
                 cell.number_format = "@"
                 cell.data_type = "s"
             elif fmt_type == "int":
                 cell = ws.cell(row=row_idx, column=col_idx, value=int(raw_val))
             else:
-                cell = ws.cell(row=row_idx, column=col_idx, value=str(raw_val))
+                cell = ws.cell(row=row_idx, column=col_idx, value=_flatten_text(raw_val, attr_name))
 
             cell.font = body_font
             cell.alignment = body_align
@@ -112,3 +126,34 @@ def build_contacts_workbook_bytes(cards: Sequence[VisitingCard]) -> bytes:
     output = BytesIO()
     wb.save(output)
     return output.getvalue()
+
+
+def build_contacts_csv_bytes(cards: Sequence[VisitingCard]) -> bytes:
+    """Generate a UTF-8 BOM CSV with strict fixed columns and quoted cells (no shifting)."""
+    buf = StringIO()
+    writer = csv.writer(buf, delimiter=",", quotechar='"', quoting=csv.QUOTE_ALL, lineterminator="\r\n")
+
+    # Exact fixed header row matching EXCEL_COLUMNS
+    writer.writerow([heading for heading, _, _ in EXCEL_COLUMNS])
+
+    for card in cards:
+        row = []
+        for _, attr_name, fmt_type in EXCEL_COLUMNS:
+            raw_val = getattr(card, attr_name, None)
+            if raw_val is None or raw_val == "":
+                row.append("")
+                continue
+            if fmt_type == "date":
+                row.append(
+                    raw_val.strftime("%Y-%m-%d %H:%M")
+                    if hasattr(raw_val, "strftime")
+                    else str(raw_val)
+                )
+            elif fmt_type == "int":
+                row.append(str(int(raw_val)))
+            else:
+                row.append(_flatten_text(raw_val, attr_name))
+        writer.writerow(row)
+
+    # UTF-8 with BOM ensures Excel opens UTF-8 characters cleanly
+    return buf.getvalue().encode("utf-8-sig")

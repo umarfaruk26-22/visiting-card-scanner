@@ -249,11 +249,12 @@ async function initContacts() {
     }
   });
 
-  // Excel Exports
+  // Excel & CSV Exports (Fixed Columns)
   document.getElementById("export-all-btn").addEventListener("click", async () => {
+    const fmt = document.getElementById("contacts-export-format")?.value || "xlsx";
     try {
-      await downloadProtectedFile("/api/export/excel?scope=all");
-      showToast("All contacts exported to Excel", "success");
+      await downloadProtectedFile(`/api/export/excel?scope=all&format=${encodeURIComponent(fmt)}`, {}, `visiting_cards_all.${fmt}`);
+      showToast(`All contacts exported (${fmt.toUpperCase()})`, "success");
     } catch (err) {
       showToast(err.message, "error");
     }
@@ -263,14 +264,15 @@ async function initContacts() {
     const status = document.getElementById("status-filter").value;
     const df = document.getElementById("date-from").value;
     const dt = document.getElementById("date-to").value;
+    const fmt = document.getElementById("contacts-export-format")?.value || "xlsx";
     const scope =
       status === "verified" ? "verified" : status === "pending_verification" ? "pending" : status === "draft" ? "draft" : df || dt ? "date" : "all";
-    const params = new URLSearchParams({ scope });
+    const params = new URLSearchParams({ scope, format: fmt });
     if (df) params.set("date_from", df);
     if (dt) params.set("date_to", dt);
     try {
-      await downloadProtectedFile(`/api/export/excel?${params.toString()}`);
-      showToast("Filtered Excel exported", "success");
+      await downloadProtectedFile(`/api/export/excel?${params.toString()}`, {}, `visiting_cards_${scope}.${fmt}`);
+      showToast(`Filtered contacts exported (${fmt.toUpperCase()})`, "success");
     } catch (err) {
       showToast(err.message, "error");
     }
@@ -278,12 +280,13 @@ async function initContacts() {
 
   document.getElementById("export-selected-btn").addEventListener("click", async () => {
     if (!state.selectedIds.size) return;
+    const fmt = document.getElementById("contacts-export-format")?.value || "xlsx";
     try {
-      await downloadProtectedFile("/api/export/selected", {
+      await downloadProtectedFile(`/api/export/selected?format=${encodeURIComponent(fmt)}`, {
         method: "POST",
         body: JSON.stringify({ card_ids: Array.from(state.selectedIds) }),
-      });
-      showToast("Selected contacts exported", "success");
+      }, `visiting_cards_selected.${fmt}`);
+      showToast(`Selected contacts exported (${fmt.toUpperCase()})`, "success");
     } catch (err) {
       showToast(err.message, "error");
     }

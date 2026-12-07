@@ -150,11 +150,23 @@ async function initDetails() {
 
   document.getElementById("export-single-btn").addEventListener("click", async () => {
     try {
-      await downloadProtectedFile("/api/export/selected", {
+      await downloadProtectedFile("/api/export/selected?format=xlsx", {
         method: "POST",
         body: JSON.stringify({ card_ids: [id] }),
-      });
+      }, `contact_${id}.xlsx`);
       showToast("Contact exported to Excel", "success");
+    } catch (err) {
+      showToast(err.message, "error");
+    }
+  });
+
+  document.getElementById("export-single-csv-btn")?.addEventListener("click", async () => {
+    try {
+      await downloadProtectedFile("/api/export/selected?format=csv", {
+        method: "POST",
+        body: JSON.stringify({ card_ids: [id] }),
+      }, `contact_${id}.csv`);
+      showToast("Contact exported to CSV", "success");
     } catch (err) {
       showToast(err.message, "error");
     }

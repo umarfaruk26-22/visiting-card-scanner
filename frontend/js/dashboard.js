@@ -77,9 +77,14 @@ async function loadDashboard() {
   document.querySelectorAll("[data-export-scope]").forEach((btn) => {
     btn.addEventListener("click", async () => {
       const scope = btn.getAttribute("data-export-scope");
+      const fmt = document.getElementById("dash-export-format")?.value || "xlsx";
       try {
-        await downloadProtectedFile(`/api/export/excel?scope=${encodeURIComponent(scope)}`);
-        showToast("Excel file downloaded", "success");
+        await downloadProtectedFile(
+          `/api/export/excel?scope=${encodeURIComponent(scope)}&format=${encodeURIComponent(fmt)}`,
+          {},
+          `visiting_cards_${scope}.${fmt}`
+        );
+        showToast(`${fmt.toUpperCase()} file downloaded`, "success");
       } catch (err) {
         showToast(err.message, "error");
       }
@@ -89,16 +94,17 @@ async function loadDashboard() {
   document.getElementById("exp-date-btn")?.addEventListener("click", async () => {
     const df = document.getElementById("exp-from").value;
     const dt = document.getElementById("exp-to").value;
+    const fmt = document.getElementById("dash-export-format")?.value || "xlsx";
     if (!df && !dt) {
       showToast("Select at least Date From or Date To", "warning");
       return;
     }
-    const params = new URLSearchParams({ scope: "date" });
+    const params = new URLSearchParams({ scope: "date", format: fmt });
     if (df) params.set("date_from", df);
     if (dt) params.set("date_to", dt);
     try {
-      await downloadProtectedFile(`/api/export/excel?${params.toString()}`);
-      showToast("Date-wise Excel exported", "success");
+      await downloadProtectedFile(`/api/export/excel?${params.toString()}`, {}, `visiting_cards_date.${fmt}`);
+      showToast(`Date-wise ${fmt.toUpperCase()} exported`, "success");
     } catch (err) {
       showToast(err.message, "error");
     }
