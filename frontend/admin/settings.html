@@ -1,0 +1,89 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <meta name="theme-color" content="#2563EB" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="default" />
+  <link rel="apple-touch-icon" href="/assets/icon-192.png" />
+  <link rel="manifest" href="/manifest.json" />
+  <title>Settings — Smart Visiting Card Scanner</title>
+  <link rel="stylesheet" href="/css/styles.css" />
+</head>
+<body>
+  <div class="app-shell">
+    <aside id="app-sidebar" class="sidebar"></aside>
+
+    <div class="main-area">
+      <header class="topbar">
+        <div id="topbar-title" class="topbar-title">Application Settings</div>
+        <div class="topbar-actions">
+          <button id="mobile-logout-btn" class="btn btn-secondary btn-sm" type="button">Logout</button>
+        </div>
+      </header>
+
+      <main class="page-content" style="display:grid;gap:20px;max-width:860px;">
+        <section class="card">
+          <div class="card-header">
+            <div class="card-title">Scanner &amp; OCR Quality Thresholds</div>
+          </div>
+          <form id="settings-form" class="form-grid">
+            <div class="form-group">
+              <label class="form-label">Blur Sharpness Threshold</label>
+              <input class="form-control" id="s-blur_threshold" type="number" step="1" min="10" max="500" />
+            </div>
+            <div class="form-group">
+              <label class="form-label">Low-Confidence Highlight Threshold (0.1 - 0.99)</label>
+              <input class="form-control" id="s-low_confidence_threshold" type="number" step="0.01" min="0.1" max="0.99" />
+            </div>
+            <div class="form-group">
+              <label class="form-label">Min Image Width (px)</label>
+              <input class="form-control" id="s-min_image_width" type="number" min="100" max="4000" />
+            </div>
+            <div class="form-group">
+              <label class="form-label">Min Image Height (px)</label>
+              <input class="form-control" id="s-min_image_height" type="number" min="100" max="4000" />
+            </div>
+            <div class="form-group">
+              <label class="form-label">Default Country</label>
+              <input class="form-control" id="s-default_country" type="text" />
+            </div>
+            <div class="form-group" style="justify-content:center;">
+              <label style="display:flex;align-items:center;gap:8px;cursor:pointer;margin-top:18px;">
+                <input id="s-auto_compress_client" type="checkbox" />
+                <span>Auto-compress mobile photos before upload</span>
+              </label>
+            </div>
+            <div class="form-group full" style="display:flex;flex-direction:row;justify-content:flex-end;">
+              <button class="btn btn-primary" type="submit">Save Settings</button>
+            </div>
+          </form>
+        </section>
+
+        <section class="card">
+          <div class="card-header">
+            <div class="card-title">Change Account Password</div>
+          </div>
+          <form id="password-form" class="form-grid">
+            <div class="form-group">
+              <label class="form-label">Current Password</label>
+              <input class="form-control" id="pw-current" type="password" required />
+            </div>
+            <div class="form-group">
+              <label class="form-label">New Password (min 6 chars)</label>
+              <input class="form-control" id="pw-new" type="password" minlength="6" required />
+            </div>
+            <div class="form-group full" style="display:flex;flex-direction:row;justify-content:flex-end;">
+              <button class="btn btn-secondary" type="submit">Update Password</button>
+            </div>
+          </form>
+        </section>
+      </main>
+    </div>
+
+    <nav id="app-bottom-nav" class="bottom-nav"></nav>
+  </div>
+  <script type="module" src="/js/settings.js"></script>
+</body>
+</html>

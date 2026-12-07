@@ -1,0 +1,77 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <meta name="theme-color" content="#2563EB" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="default" />
+  <link rel="apple-touch-icon" href="/assets/icon-192.png" />
+  <link rel="manifest" href="/manifest.json" />
+  <title>Login — Smart Visiting Card Scanner</title>
+  <link rel="stylesheet" href="/css/styles.css" />
+</head>
+<body class="login-page">
+  <div class="login-card">
+    <div style="display:flex;align-items:center;gap:12px;margin-bottom:20px;">
+      <div class="brand-icon" style="width:44px;height:44px;font-size:18px;">VC</div>
+      <div>
+        <h1 style="font-size:20px;font-weight:700;">CardScanner CRM</h1>
+        <p style="font-size:13px;color:var(--text-muted);">Local PaddleOCR &amp; Contact Manager</p>
+      </div>
+    </div>
+
+    <div id="login-error" class="alert alert-danger" style="display:none;"></div>
+
+    <form id="login-form" style="display:flex;flex-direction:column;gap:14px;">
+      <div class="form-group">
+        <label class="form-label" for="username">Username or Email</label>
+        <input class="form-control" id="username" name="username" type="text" autocomplete="username" placeholder="admin" required />
+      </div>
+      <div class="form-group">
+        <label class="form-label" for="password">Password</label>
+        <input class="form-control" id="password" name="password" type="password" autocomplete="current-password" placeholder="Enter password" required />
+      </div>
+      <button id="login-submit" class="btn btn-primary btn-lg btn-block" type="submit">Sign In</button>
+      <p style="text-align:center;margin-top:14px;font-size:13px;"><a href="/">← Back to Mobile Card Scanner</a></p>
+    </form>
+  </div>
+
+  <script type="module">
+    import { apiFetch, setStoredToken } from "/js/api.js";
+
+    if ("serviceWorker" in navigator) {
+      navigator.serviceWorker.register("/sw.js").catch(() => {});
+    }
+
+    const form = document.getElementById("login-form");
+    const errBox = document.getElementById("login-error");
+    const submitBtn = document.getElementById("login-submit");
+
+    form.addEventListener("submit", async (e) => {
+      e.preventDefault();
+      errBox.style.display = "none";
+      submitBtn.disabled = true;
+      submitBtn.textContent = "Signing in...";
+
+      try {
+        const data = await apiFetch("/api/auth/login", {
+          method: "POST",
+          body: JSON.stringify({
+            username: document.getElementById("username").value.trim(),
+            password: document.getElementById("password").value,
+          }),
+        });
+        setStoredToken(data.access_token);
+        window.location.replace("/admin/dashboard.html");
+      } catch (err) {
+        errBox.textContent = err.message || "Invalid credentials";
+        errBox.style.display = "block";
+      } finally {
+        submitBtn.disabled = false;
+        submitBtn.textContent = "Sign In";
+      }
+    });
+  </script>
+</body>
+</html>

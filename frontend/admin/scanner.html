@@ -1,0 +1,176 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <meta name="theme-color" content="#2563EB" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="default" />
+  <link rel="apple-touch-icon" href="/assets/icon-192.png" />
+  <link rel="manifest" href="/manifest.json" />
+  <title>Scan Visiting Card — Smart Visiting Card Scanner</title>
+  <link rel="stylesheet" href="/css/styles.css" />
+</head>
+<body>
+  <div class="app-shell">
+    <aside id="app-sidebar" class="sidebar"></aside>
+
+    <div class="main-area">
+      <header class="topbar">
+        <div id="topbar-title" class="topbar-title">Scan Visiting Card</div>
+        <div class="topbar-actions">
+          <span id="session-badge" class="badge badge-info hide-on-mobile" style="font-family:monospace;">Session: ...</span>
+          <button id="reset-session-btn" class="btn btn-secondary btn-sm" type="button">New Scan</button>
+          <button id="mobile-logout-btn" class="btn btn-secondary btn-sm" type="button">Logout</button>
+        </div>
+      </header>
+
+      <main class="page-content">
+        <div class="alert alert-info">
+          Capture or upload the <strong>Front Side</strong>, optionally add the <strong>Back Side</strong> and any <strong>Additional Images</strong>, rotate/crop if needed, then tap <strong>Scan &amp; Extract Contact</strong>.
+        </div>
+
+        <div id="quality-warning-box" class="alert alert-warning" style="display:none;"></div>
+
+        <!-- Optional Manual Firm / Company Name -->
+        <section class="card" style="margin-bottom:16px;">
+          <div class="form-group">
+            <label class="form-label" for="admin-manual-firm">
+              <span>Firm / Company Name <span style="font-weight:400;color:var(--text-muted);">(Optional)</span></span>
+              <span class="badge badge-info">Manual Override</span>
+            </label>
+            <input id="admin-manual-firm" class="form-control" type="text" placeholder="Type firm name if logo is hard to read..." />
+          </div>
+        </section>
+
+        <!-- Primary Front & Back Slots -->
+        <div class="scanner-slots">
+          <!-- Front Side -->
+          <div id="front-slot-card" class="slot-card">
+            <div class="slot-header">
+              <div>
+                <div style="font-weight:700;font-size:16px;">Front Side</div>
+                <div style="font-size:12px;color:var(--text-muted);">Primary card side (JPG, PNG, WEBP)</div>
+              </div>
+              <span class="badge badge-info">Primary</span>
+            </div>
+            <div id="front-preview" class="slot-preview">No front image selected</div>
+            <div class="slot-actions">
+              <button class="btn btn-primary" id="front-camera-btn" type="button">Camera</button>
+              <label class="btn btn-secondary" style="cursor:pointer;">
+                Gallery
+                <input id="front-file-input" type="file" accept="image/jpeg,image/png,image/webp" hidden />
+              </label>
+            </div>
+            <div id="front-edit-actions" class="slot-edit-row" style="display:none;">
+              <button class="btn btn-secondary btn-sm" id="front-retake-btn" type="button">Retake</button>
+              <button class="btn btn-secondary btn-sm" id="front-rotate-btn" type="button">Rotate</button>
+              <button class="btn btn-secondary btn-sm" id="front-crop-btn" type="button">Crop</button>
+              <button class="btn btn-outline-danger btn-sm" id="front-remove-btn" type="button">Remove</button>
+            </div>
+          </div>
+
+          <!-- Back Side (Optional) -->
+          <div id="back-slot-card" class="slot-card">
+            <div class="slot-header">
+              <div>
+                <div style="font-weight:700;font-size:16px;">Back Side</div>
+                <div style="font-size:12px;color:var(--text-muted);">Optional — skip if single-sided card</div>
+              </div>
+              <span class="badge badge-muted">Optional</span>
+            </div>
+            <div id="back-preview" class="slot-preview">No back image (optional)</div>
+            <div class="slot-actions">
+              <button class="btn btn-secondary" id="back-camera-btn" type="button">Camera</button>
+              <label class="btn btn-secondary" style="cursor:pointer;">
+                Gallery
+                <input id="back-file-input" type="file" accept="image/jpeg,image/png,image/webp" hidden />
+              </label>
+            </div>
+            <div id="back-edit-actions" class="slot-edit-row" style="display:none;">
+              <button class="btn btn-secondary btn-sm" id="back-retake-btn" type="button">Retake</button>
+              <button class="btn btn-secondary btn-sm" id="back-rotate-btn" type="button">Rotate</button>
+              <button class="btn btn-secondary btn-sm" id="back-crop-btn" type="button">Crop</button>
+              <button class="btn btn-outline-danger btn-sm" id="back-remove-btn" type="button">Remove</button>
+            </div>
+          </div>
+        </div>
+
+        <!-- Additional Images Section -->
+        <section class="card" style="margin-bottom:20px;">
+          <div class="card-header">
+            <div>
+              <div class="card-title">Additional Images (Optional)</div>
+              <div style="font-size:12px;color:var(--text-muted);">Add close-ups, QR/extra flyers, or multi-card angles for the same contact</div>
+            </div>
+            <div style="display:flex;gap:8px;flex-wrap:wrap;">
+              <button id="add-camera-btn" class="btn btn-secondary btn-sm" type="button">+ Camera Photo</button>
+              <label class="btn btn-secondary btn-sm" style="cursor:pointer;">
+                + Add Multiple Files
+                <input id="additional-file-input" type="file" accept="image/jpeg,image/png,image/webp" multiple hidden />
+              </label>
+            </div>
+          </div>
+          <div id="additional-list" class="additional-grid">
+            <div style="color:var(--text-muted);font-size:13px;">No additional images added.</div>
+          </div>
+        </section>
+
+        <!-- Compression & Sticky Mobile Submit Bar -->
+        <section class="card scanner-submit-bar">
+          <label style="display:flex;align-items:center;gap:8px;font-size:13.5px;cursor:pointer;">
+            <input id="compress-toggle" type="checkbox" checked />
+            <span>Auto-compress large photos</span>
+          </label>
+          <button id="process-scan-btn" class="btn btn-primary btn-lg" type="button" disabled>
+            Scan &amp; Extract Contact
+          </button>
+        </section>
+        <input id="native-cam-fallback" type="file" accept="image/*" capture="environment" hidden />
+      </main>
+    </div>
+
+    <nav id="app-bottom-nav" class="bottom-nav"></nav>
+  </div>
+
+  <!-- Live Camera Modal -->
+  <div id="camera-modal" class="modal-backdrop">
+    <div class="modal">
+      <div class="card-header">
+        <div id="camera-modal-title" class="card-title">Capture Visiting Card</div>
+        <button id="camera-close-btn" class="btn btn-secondary btn-sm" type="button">Close</button>
+      </div>
+      <div class="camera-stage">
+        <video id="camera-video" autoplay playsinline muted></video>
+        <div class="camera-guide"></div>
+      </div>
+      <div style="display:flex;gap:10px;flex-wrap:wrap;">
+        <button id="camera-capture-btn" class="btn btn-primary btn-lg" style="flex:1;" type="button">Capture Photo</button>
+        <button id="camera-switch-btn" class="btn btn-secondary" type="button">Switch Camera</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Interactive Crop Modal -->
+  <div id="crop-modal" class="modal-backdrop">
+    <div class="modal">
+      <div class="card-header">
+        <div class="card-title">Crop Visiting Card</div>
+        <button id="crop-close-btn" class="btn btn-secondary btn-sm" type="button">Cancel</button>
+      </div>
+      <p style="font-size:13px;color:var(--text-muted);margin-bottom:8px;">
+        Drag across the image to select the card area, then click Apply Crop.
+      </p>
+      <div style="background:#0f172a;border-radius:8px;overflow:hidden;display:grid;place-items:center;max-height:60vh;">
+        <canvas id="crop-canvas" style="max-width:100%;max-height:58vh;touch-action:none;cursor:crosshair;"></canvas>
+      </div>
+      <div style="display:flex;gap:10px;justify-content:flex-end;margin-top:12px;">
+        <button id="crop-reset-btn" class="btn btn-secondary" type="button">Reset Box</button>
+        <button id="crop-apply-btn" class="btn btn-primary" type="button">Apply Crop</button>
+      </div>
+    </div>
+  </div>
+
+  <script type="module" src="/js/scanner.js"></script>
+</body>
+</html>

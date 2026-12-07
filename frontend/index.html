@@ -1,0 +1,446 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <meta name="theme-color" content="#2563EB" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="default" />
+  <link rel="apple-touch-icon" href="/assets/icon-192.png" />
+  <link rel="manifest" href="/manifest.json" />
+  <title>Card Scanner</title>
+  <link rel="stylesheet" href="/css/styles.css" />
+  <style>
+    body.mobile-app-body {
+      background: #e9eff8;
+      min-height: 100dvh;
+    }
+    .mobile-app-shell {
+      max-width: 500px;
+      margin: 0 auto;
+      min-height: 100dvh;
+      background: var(--bg-page);
+      display: flex;
+      flex-direction: column;
+      box-shadow: 0 0 40px rgba(15, 23, 42, 0.08);
+    }
+    @media (max-width: 540px) {
+      body.mobile-app-body { background: var(--bg-page); }
+      .mobile-app-shell { max-width: 100%; box-shadow: none; }
+    }
+    .app-header {
+      position: sticky;
+      top: 0;
+      z-index: 30;
+      background: rgba(255, 255, 255, 0.94);
+      backdrop-filter: blur(12px);
+      -webkit-backdrop-filter: blur(12px);
+      border-bottom: 1px solid var(--border);
+      padding: calc(10px + env(safe-area-inset-top)) 14px 10px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+    }
+    .stepper {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 6px;
+      padding: 10px 14px 4px;
+    }
+    .step-pill {
+      text-align: center;
+      font-size: 12px;
+      font-weight: 600;
+      padding: 6px 4px;
+      border-radius: 999px;
+      background: var(--bg-muted);
+      color: var(--text-muted);
+    }
+    .step-pill.active {
+      background: var(--primary-soft);
+      color: var(--primary);
+    }
+    .step-pill.done {
+      background: var(--success-soft);
+      color: #166534;
+    }
+    .app-main {
+      flex: 1;
+      padding: 12px 14px 92px;
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+    }
+    .app-sticky-bottom {
+      position: fixed;
+      bottom: 0;
+      left: 50%;
+      transform: translateX(-50%);
+      width: 100%;
+      max-width: 500px;
+      background: rgba(255, 255, 255, 0.96);
+      backdrop-filter: blur(14px);
+      -webkit-backdrop-filter: blur(14px);
+      border-top: 1px solid var(--border);
+      padding: 10px 14px calc(10px + env(safe-area-inset-bottom));
+      display: flex;
+      gap: 8px;
+      z-index: 40;
+      box-shadow: 0 -4px 18px rgba(15, 23, 42, 0.06);
+    }
+    .view-hidden { display: none !important; }
+    .optional-toggle-btn {
+      width: 100%;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      background: var(--bg-surface);
+      border: 1px dashed #cbd5e1;
+      border-radius: var(--radius);
+      padding: 13px 14px;
+      font-weight: 600;
+      font-size: 14px;
+      color: var(--text-secondary);
+      cursor: pointer;
+    }
+  </style>
+</head>
+<body class="mobile-app-body">
+  <div class="mobile-app-shell">
+    <!-- Clean Mobile App Top Header -->
+    <header class="app-header">
+      <div style="display:flex;align-items:center;gap:10px;min-width:0;">
+        <div class="brand-icon" style="width:34px;height:34px;font-size:13px;">VC</div>
+        <div>
+          <div style="font-weight:700;font-size:15.5px;line-height:1.2;">Card Scanner</div>
+          <div style="font-size:11px;color:var(--text-muted);">Scan • Verify • Save</div>
+        </div>
+      </div>
+      <div style="display:flex;align-items:center;gap:6px;">
+        <button id="app-reset-btn" class="btn btn-secondary btn-sm" type="button">New Scan</button>
+      </div>
+    </header>
+
+    <!-- 3-Step Mobile App Progress -->
+    <div class="stepper">
+      <div id="pill-1" class="step-pill active">1. Capture</div>
+      <div id="pill-2" class="step-pill">2. Verify &amp; Save</div>
+      <div id="pill-3" class="step-pill">3. Saved</div>
+    </div>
+
+    <!-- STEP 1: CAPTURE & UPLOAD -->
+    <main id="view-capture" class="app-main">
+      <div id="cap-warning-box" class="alert alert-warning" style="display:none;margin-bottom:0;"></div>
+
+      <!-- Optional Manual Firm / Company Name Input -->
+      <section class="card" style="padding:14px;">
+        <div class="form-group" style="gap:5px;">
+          <label class="form-label" for="manual-firm-name">
+            <span>Firm / Company Name <span style="font-weight:400;color:var(--text-muted);">(Optional)</span></span>
+            <span class="badge badge-info">Manual Override</span>
+          </label>
+          <input
+            class="form-control"
+            id="manual-firm-name"
+            type="text"
+            placeholder="Type firm name if logo is hard to read..."
+            autocomplete="organization"
+          />
+          <div style="font-size:11.5px;color:var(--text-muted);">
+            If filled, this will be saved as Firm / Company Name even if stylized logo OCR misses it.
+          </div>
+        </div>
+      </section>
+
+      <!-- Front Side Card -->
+      <section id="front-slot-card" class="slot-card">
+        <div class="slot-header">
+          <div>
+            <div style="font-weight:700;font-size:15.5px;">Front Side</div>
+            <div style="font-size:12px;color:var(--text-muted);">Tap Camera or Gallery to add front photo</div>
+          </div>
+          <span class="badge badge-info">Required</span>
+        </div>
+        <div id="front-preview" class="slot-preview">No front image selected</div>
+        <div class="slot-actions">
+          <button class="btn btn-primary" id="front-camera-btn" type="button">Camera</button>
+          <label class="btn btn-secondary" style="cursor:pointer;">
+            Gallery
+            <input id="front-file-input" type="file" accept="image/jpeg,image/png,image/webp" hidden />
+          </label>
+        </div>
+        <div id="front-edit-actions" class="slot-edit-row" style="display:none;">
+          <button class="btn btn-secondary btn-sm" id="front-retake-btn" type="button">Retake</button>
+          <button class="btn btn-secondary btn-sm" id="front-rotate-btn" type="button">Rotate</button>
+          <button class="btn btn-secondary btn-sm" id="front-crop-btn" type="button">Crop</button>
+          <button class="btn btn-outline-danger btn-sm" id="front-remove-btn" type="button">Remove</button>
+        </div>
+      </section>
+
+      <!-- Optional Back Side Toggle + Card -->
+      <button id="toggle-back-btn" class="optional-toggle-btn" type="button">
+        <span>+ Add Back Side (Optional)</span>
+        <span class="badge badge-muted">Optional</span>
+      </button>
+
+      <section id="back-slot-card" class="slot-card view-hidden">
+        <div class="slot-header">
+          <div>
+            <div style="font-weight:700;font-size:15px;">Back Side</div>
+            <div style="font-size:12px;color:var(--text-muted);">Phone, email, or address on back</div>
+          </div>
+          <span class="badge badge-muted">Optional</span>
+        </div>
+        <div id="back-preview" class="slot-preview">No back image</div>
+        <div class="slot-actions">
+          <button class="btn btn-secondary" id="back-camera-btn" type="button">Camera</button>
+          <label class="btn btn-secondary" style="cursor:pointer;">
+            Gallery
+            <input id="back-file-input" type="file" accept="image/jpeg,image/png,image/webp" hidden />
+          </label>
+        </div>
+        <div id="back-edit-actions" class="slot-edit-row" style="display:none;">
+          <button class="btn btn-secondary btn-sm" id="back-retake-btn" type="button">Retake</button>
+          <button class="btn btn-secondary btn-sm" id="back-rotate-btn" type="button">Rotate</button>
+          <button class="btn btn-secondary btn-sm" id="back-crop-btn" type="button">Crop</button>
+          <button class="btn btn-outline-danger btn-sm" id="back-remove-btn" type="button">Remove</button>
+        </div>
+      </section>
+
+      <!-- Additional Images -->
+      <section class="card" style="padding:14px;">
+        <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;">
+          <div>
+            <div style="font-weight:700;font-size:14px;">More Photos (Optional)</div>
+            <div style="font-size:12px;color:var(--text-muted);">Multiple angles or extra cards</div>
+          </div>
+          <div style="display:flex;gap:6px;">
+            <button id="add-camera-btn" class="btn btn-secondary btn-sm" type="button">+ Cam</button>
+            <label class="btn btn-secondary btn-sm" style="cursor:pointer;">
+              + Files
+              <input id="additional-file-input" type="file" accept="image/jpeg,image/png,image/webp" multiple hidden />
+            </label>
+          </div>
+        </div>
+        <div id="additional-list" class="additional-grid">
+          <div style="color:var(--text-muted);font-size:12.5px;">No extra images added.</div>
+        </div>
+      </section>
+
+      <label style="display:flex;align-items:center;gap:8px;font-size:13px;color:var(--text-secondary);padding:2px 4px;cursor:pointer;">
+        <input id="compress-toggle" type="checkbox" checked />
+        <span>Auto-compress large photos for faster upload</span>
+      </label>
+
+      <input id="native-cam-fallback" type="file" accept="image/*" capture="environment" hidden />
+
+      <div class="app-sticky-bottom">
+        <button id="process-scan-btn" class="btn btn-primary btn-lg btn-block" type="button" disabled>
+          Scan &amp; Extract Card
+        </button>
+      </div>
+    </main>
+
+    <!-- STEP 2: VERIFY & EDIT -->
+    <main id="view-verify" class="app-main view-hidden">
+      <div id="verify-warnings"></div>
+      <div id="verify-conflicts"></div>
+
+      <div class="mobile-seg-tabs" style="display:flex;" id="verify-seg-tabs">
+        <button type="button" class="mobile-seg-tab active" data-tab="form">Edit Details</button>
+        <button type="button" class="mobile-seg-tab" data-tab="images">Card Photos</button>
+        <button type="button" class="mobile-seg-tab" data-tab="ocr">Raw OCR</button>
+      </div>
+
+      <!-- Tab: Form -->
+      <section id="tab-form" class="card" style="padding:14px;">
+        <form id="verify-form" style="display:flex;flex-direction:column;gap:12px;">
+          <div class="form-group">
+            <label class="form-label" for="f-company_name">Firm / Company Name <span id="conf-company_name"></span></label>
+            <input class="form-control" id="f-company_name" name="company_name" type="text" placeholder="Enter Firm / Company Name" />
+            <div id="ocr-company-hint" style="display:none;font-size:12px;color:var(--text-secondary);"></div>
+          </div>
+          <div class="form-group">
+            <label class="form-label" for="f-full_name">Full Name <span id="conf-full_name"></span></label>
+            <input class="form-control" id="f-full_name" name="full_name" type="text" placeholder="Person name" />
+          </div>
+          <div class="form-group">
+            <label class="form-label" for="f-designation">Designation <span id="conf-designation"></span></label>
+            <input class="form-control" id="f-designation" name="designation" type="text" placeholder="Role / Title" />
+          </div>
+          <div class="form-group">
+            <label class="form-label" for="f-mobile_number">Mobile Number <span id="conf-mobile_number"></span></label>
+            <input class="form-control" id="f-mobile_number" name="mobile_number" type="tel" placeholder="+91 ..." />
+          </div>
+          <div class="form-group">
+            <label class="form-label" for="f-alternate_number">Alternate Number <span id="conf-alternate_number"></span></label>
+            <input class="form-control" id="f-alternate_number" name="alternate_number" type="tel" />
+          </div>
+          <div class="form-group">
+            <label class="form-label" for="f-whatsapp_number">WhatsApp Number <span id="conf-whatsapp_number"></span></label>
+            <input class="form-control" id="f-whatsapp_number" name="whatsapp_number" type="tel" />
+          </div>
+          <div class="form-group">
+            <label class="form-label" for="f-email">Email <span id="conf-email"></span></label>
+            <input class="form-control" id="f-email" name="email" type="email" />
+          </div>
+          <div class="form-group">
+            <label class="form-label" for="f-alternate_email">Alternate Email <span id="conf-alternate_email"></span></label>
+            <input class="form-control" id="f-alternate_email" name="alternate_email" type="email" />
+          </div>
+          <div class="form-group">
+            <label class="form-label" for="f-website">Website <span id="conf-website"></span></label>
+            <input class="form-control" id="f-website" name="website" type="text" />
+          </div>
+          <div class="form-group">
+            <label class="form-label" for="f-gst_number">GST Number <span id="conf-gst_number"></span></label>
+            <input class="form-control" id="f-gst_number" name="gst_number" type="text" />
+          </div>
+          <div class="form-group">
+            <label class="form-label" for="f-address">Address <span id="conf-address"></span></label>
+            <textarea class="form-control" id="f-address" name="address"></textarea>
+          </div>
+          <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px;">
+            <div class="form-group">
+              <label class="form-label" for="f-city">City <span id="conf-city"></span></label>
+              <input class="form-control" id="f-city" name="city" type="text" />
+            </div>
+            <div class="form-group">
+              <label class="form-label" for="f-state">State <span id="conf-state"></span></label>
+              <input class="form-control" id="f-state" name="state" type="text" />
+            </div>
+            <div class="form-group">
+              <label class="form-label" for="f-country">Country <span id="conf-country"></span></label>
+              <input class="form-control" id="f-country" name="country" type="text" />
+            </div>
+            <div class="form-group">
+              <label class="form-label" for="f-pincode">PIN Code <span id="conf-pincode"></span></label>
+              <input class="form-control" id="f-pincode" name="pincode" type="text" />
+            </div>
+          </div>
+          <div class="form-group">
+            <label class="form-label" for="f-linkedin">LinkedIn <span id="conf-linkedin"></span></label>
+            <input class="form-control" id="f-linkedin" name="linkedin" type="text" />
+          </div>
+          <div class="form-group">
+            <label class="form-label" for="f-instagram">Instagram <span id="conf-instagram"></span></label>
+            <input class="form-control" id="f-instagram" name="instagram" type="text" />
+          </div>
+          <div class="form-group">
+            <label class="form-label" for="f-facebook">Facebook <span id="conf-facebook"></span></label>
+            <input class="form-control" id="f-facebook" name="facebook" type="text" />
+          </div>
+          <div class="form-group">
+            <label class="form-label" for="f-other_details">Other Details</label>
+            <textarea class="form-control" id="f-other_details" name="other_details"></textarea>
+          </div>
+        </form>
+      </section>
+
+      <!-- Tab: Card Photos -->
+      <section id="tab-images" class="card view-hidden" style="padding:14px;">
+        <div class="card-header">
+          <div class="card-title">Scanned Photos</div>
+          <select id="image-variant-select" class="form-control" style="width:auto;min-height:36px;padding:4px 10px;font-size:13px;">
+            <option value="original">Original</option>
+            <option value="processed">OCR Enhanced</option>
+          </select>
+        </div>
+        <div id="verify-images-list" style="display:flex;flex-direction:column;gap:12px;"></div>
+      </section>
+
+      <!-- Tab: Raw OCR -->
+      <section id="tab-ocr" class="card view-hidden" style="padding:14px;">
+        <div class="card-header">
+          <div class="card-title">Raw OCR Text</div>
+          <button id="reprocess-btn" class="btn btn-secondary btn-sm" type="button">Reprocess</button>
+        </div>
+        <pre id="raw-ocr-text" class="ocr-raw-box">-</pre>
+        <div id="per-image-debug" style="margin-top:8px;font-size:12px;color:var(--text-muted);"></div>
+      </section>
+
+      <div class="app-sticky-bottom">
+        <button id="verify-back-btn" class="btn btn-secondary" type="button">Back</button>
+        <button id="save-draft-btn" class="btn btn-warning" type="button">Draft</button>
+        <button id="confirm-save-btn" class="btn btn-primary" style="flex:1;" type="button">Save Contact</button>
+      </div>
+    </main>
+
+    <!-- STEP 3: SAVED CONFIRMATION -->
+    <main id="view-done" class="app-main view-hidden" style="justify-content:center;padding-bottom:24px;">
+      <section class="card" style="text-align:center;padding:28px 18px;">
+        <div style="width:62px;height:62px;border-radius:50%;background:var(--success-soft);color:var(--success);display:grid;place-items:center;margin:0 auto 14px;">
+          <svg width="32" height="32" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><polyline points="20 6 9 17 4 12"/></svg>
+        </div>
+        <h2 style="font-size:20px;font-weight:800;margin-bottom:6px;">Contact Saved!</h2>
+        <p style="font-size:13.5px;color:var(--text-secondary);margin-bottom:18px;">
+          Visiting card details have been saved safely to the database.
+        </p>
+        <div id="saved-summary" class="card" style="text-align:left;background:var(--bg-page);margin-bottom:20px;padding:14px;font-size:14px;"></div>
+        <button id="scan-another-btn" class="btn btn-primary btn-lg btn-block" type="button">
+          Scan Another Card
+        </button>
+      </section>
+    </main>
+  </div>
+
+  <!-- Live Camera Modal -->
+  <div id="camera-modal" class="modal-backdrop">
+    <div class="modal">
+      <div class="card-header">
+        <div id="camera-modal-title" class="card-title">Capture Visiting Card</div>
+        <button id="camera-close-btn" class="btn btn-secondary btn-sm" type="button">Close</button>
+      </div>
+      <div class="camera-stage">
+        <video id="camera-video" autoplay playsinline muted></video>
+        <div class="camera-guide"></div>
+      </div>
+      <div style="display:flex;gap:10px;">
+        <button id="camera-capture-btn" class="btn btn-primary btn-lg" style="flex:1;" type="button">Capture</button>
+        <button id="camera-switch-btn" class="btn btn-secondary" type="button">Flip</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Interactive Crop Modal -->
+  <div id="crop-modal" class="modal-backdrop">
+    <div class="modal">
+      <div class="card-header">
+        <div class="card-title">Crop Visiting Card</div>
+        <button id="crop-close-btn" class="btn btn-secondary btn-sm" type="button">Cancel</button>
+      </div>
+      <p style="font-size:12.5px;color:var(--text-muted);margin-bottom:8px;">
+        Drag across the card area, then tap Apply Crop.
+      </p>
+      <div style="background:#0f172a;border-radius:8px;overflow:hidden;display:grid;place-items:center;max-height:56dvh;">
+        <canvas id="crop-canvas" style="max-width:100%;max-height:54dvh;touch-action:none;cursor:crosshair;"></canvas>
+      </div>
+      <div style="display:flex;gap:10px;justify-content:flex-end;margin-top:12px;">
+        <button id="crop-reset-btn" class="btn btn-secondary" type="button">Reset</button>
+        <button id="crop-apply-btn" class="btn btn-primary" type="button">Apply Crop</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Duplicate Warning Modal -->
+  <div id="duplicate-modal" class="modal-backdrop">
+    <div class="modal">
+      <div class="card-header">
+        <div class="card-title" style="color:var(--warning);">Duplicate Contact Found</div>
+        <button id="dup-close-btn" class="btn btn-secondary btn-sm" type="button">Close</button>
+      </div>
+      <p style="font-size:13.5px;color:var(--text-secondary);margin-bottom:10px;">
+        A matching contact already exists. Choose how to save:
+      </p>
+      <div id="duplicate-list" style="display:flex;flex-direction:column;gap:10px;margin-bottom:14px;"></div>
+      <div style="display:flex;gap:8px;justify-content:flex-end;">
+        <button id="dup-cancel-btn" class="btn btn-secondary" type="button">Cancel</button>
+        <button id="dup-save-new-btn" class="btn btn-primary" type="button">Save as New</button>
+      </div>
+    </div>
+  </div>
+
+  <script type="module" src="/js/mobile-app.js"></script>
+</body>
+</html>

@@ -1,0 +1,165 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <meta name="theme-color" content="#2563EB" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="default" />
+  <link rel="apple-touch-icon" href="/assets/icon-192.png" />
+  <link rel="manifest" href="/manifest.json" />
+  <title>Contact Details — Smart Visiting Card Scanner</title>
+  <link rel="stylesheet" href="/css/styles.css" />
+</head>
+<body>
+  <div class="app-shell">
+    <aside id="app-sidebar" class="sidebar"></aside>
+
+    <div class="main-area">
+      <header class="topbar">
+        <div id="topbar-title" class="topbar-title">Contact Details</div>
+        <div class="topbar-actions">
+          <a href="/admin/contacts.html" class="btn btn-secondary btn-sm">Back to Contacts</a>
+          <button id="export-single-btn" class="btn btn-secondary btn-sm" type="button">Export Excel</button>
+          <button id="delete-contact-btn" class="btn btn-outline-danger btn-sm" type="button">Delete</button>
+          <button id="mobile-logout-btn" class="btn btn-secondary btn-sm" type="button">Logout</button>
+        </div>
+      </header>
+
+      <main class="page-content">
+        <div id="detail-quick-pills" class="contact-quick-pills"></div>
+
+        <div class="mobile-seg-tabs" id="detail-mobile-tabs">
+          <button type="button" class="mobile-seg-tab active" data-dtab="fields">Contact Info</button>
+          <button type="button" class="mobile-seg-tab" data-dtab="media">Card &amp; OCR</button>
+        </div>
+
+        <div class="verify-layout">
+          <div class="sticky-panel" id="detail-media-panel" style="display:flex;flex-direction:column;gap:16px;">
+            <section class="card" id="detail-form-panel">
+              <div class="card-header">
+                <div class="card-title">Visiting Card Images</div>
+                <select id="detail-img-variant" class="form-control" style="width:auto;min-height:34px;padding:4px 10px;">
+                  <option value="original">Original</option>
+                  <option value="processed">OCR Preprocessed</option>
+                </select>
+              </div>
+              <div id="detail-images" style="display:flex;flex-direction:column;gap:12px;"></div>
+            </section>
+
+            <section class="card" id="detail-form-panel">
+              <div class="card-header">
+                <div class="card-title">Original OCR Text</div>
+              </div>
+              <pre id="detail-raw-ocr" class="ocr-raw-box">-</pre>
+            </section>
+          </div>
+
+          <section class="card" id="detail-form-panel">
+            <div class="card-header">
+              <div>
+                <div id="detail-header-name" class="card-title">Loading...</div>
+                <div id="detail-meta" style="font-size:12px;color:var(--text-muted);"></div>
+              </div>
+              <div id="detail-status-badge"></div>
+            </div>
+
+            <form id="detail-form" class="form-grid">
+              <div class="form-group">
+                <label class="form-label">Full Name</label>
+                <input class="form-control" name="full_name" type="text" />
+              </div>
+              <div class="form-group">
+                <label class="form-label">Designation</label>
+                <input class="form-control" name="designation" type="text" />
+              </div>
+              <div class="form-group full">
+                <label class="form-label">Company Name</label>
+                <input class="form-control" name="company_name" type="text" />
+              </div>
+              <div class="form-group">
+                <label class="form-label">Mobile Number</label>
+                <input class="form-control" name="mobile_number" type="text" />
+              </div>
+              <div class="form-group">
+                <label class="form-label">Alternate Number</label>
+                <input class="form-control" name="alternate_number" type="text" />
+              </div>
+              <div class="form-group">
+                <label class="form-label">WhatsApp Number</label>
+                <input class="form-control" name="whatsapp_number" type="text" />
+              </div>
+              <div class="form-group">
+                <label class="form-label">Email</label>
+                <input class="form-control" name="email" type="email" />
+              </div>
+              <div class="form-group">
+                <label class="form-label">Alternate Email</label>
+                <input class="form-control" name="alternate_email" type="email" />
+              </div>
+              <div class="form-group">
+                <label class="form-label">Website</label>
+                <input class="form-control" name="website" type="text" />
+              </div>
+              <div class="form-group full">
+                <label class="form-label">Address</label>
+                <textarea class="form-control" name="address"></textarea>
+              </div>
+              <div class="form-group">
+                <label class="form-label">City</label>
+                <input class="form-control" name="city" type="text" />
+              </div>
+              <div class="form-group">
+                <label class="form-label">State</label>
+                <input class="form-control" name="state" type="text" />
+              </div>
+              <div class="form-group">
+                <label class="form-label">Country</label>
+                <input class="form-control" name="country" type="text" />
+              </div>
+              <div class="form-group">
+                <label class="form-label">PIN Code</label>
+                <input class="form-control" name="pincode" type="text" />
+              </div>
+              <div class="form-group">
+                <label class="form-label">GST Number</label>
+                <input class="form-control" name="gst_number" type="text" />
+              </div>
+              <div class="form-group">
+                <label class="form-label">Verification Status</label>
+                <select class="form-control" name="verification_status">
+                  <option value="verified">Verified</option>
+                  <option value="pending_verification">Pending Verification</option>
+                  <option value="draft">Draft</option>
+                </select>
+              </div>
+              <div class="form-group">
+                <label class="form-label">LinkedIn</label>
+                <input class="form-control" name="linkedin" type="text" />
+              </div>
+              <div class="form-group">
+                <label class="form-label">Instagram</label>
+                <input class="form-control" name="instagram" type="text" />
+              </div>
+              <div class="form-group full">
+                <label class="form-label">Facebook</label>
+                <input class="form-control" name="facebook" type="text" />
+              </div>
+              <div class="form-group full">
+                <label class="form-label">Other Details</label>
+                <textarea class="form-control" name="other_details"></textarea>
+              </div>
+              <div class="form-group full sticky-mobile-actions" style="display:flex;flex-direction:row;justify-content:flex-end;gap:10px;">
+                <button class="btn btn-primary btn-lg" type="submit">Save Changes</button>
+              </div>
+            </form>
+          </section>
+        </div>
+      </main>
+    </div>
+
+    <nav id="app-bottom-nav" class="bottom-nav"></nav>
+  </div>
+  <script type="module" src="/js/contact-details.js"></script>
+</body>
+</html>

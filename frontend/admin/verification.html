@@ -1,0 +1,199 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <meta name="theme-color" content="#2563EB" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="default" />
+  <link rel="apple-touch-icon" href="/assets/icon-192.png" />
+  <link rel="manifest" href="/manifest.json" />
+  <title>Verify Extracted Contact — Smart Visiting Card Scanner</title>
+  <link rel="stylesheet" href="/css/styles.css" />
+</head>
+<body>
+  <div class="app-shell">
+    <aside id="app-sidebar" class="sidebar"></aside>
+
+    <div class="main-area">
+      <header class="topbar">
+        <div id="topbar-title" class="topbar-title">Verify &amp; Edit</div>
+        <div class="topbar-actions">
+          <button id="reprocess-btn" class="btn btn-secondary btn-sm" type="button">Reprocess</button>
+          <a href="/admin/scanner.html" class="btn btn-secondary btn-sm hide-on-mobile">Cancel</a>
+          <button id="mobile-logout-btn" class="btn btn-secondary btn-sm" type="button">Logout</button>
+        </div>
+      </header>
+
+      <main class="page-content">
+        <div id="verify-warnings"></div>
+        <div id="verify-conflicts"></div>
+
+        <!-- Mobile Segmented Switcher -->
+        <div class="mobile-seg-tabs" id="verify-mobile-tabs">
+          <button type="button" class="mobile-seg-tab active" data-vtab="form">Edit Fields</button>
+          <button type="button" class="mobile-seg-tab" data-vtab="images">Card Images</button>
+          <button type="button" class="mobile-seg-tab" data-vtab="ocr">Raw OCR</button>
+        </div>
+
+        <div class="verify-layout">
+          <!-- Left: Card Images & Raw OCR Text -->
+          <div class="sticky-panel" id="verify-left-panel" style="display:flex;flex-direction:column;gap:16px;">
+            <section class="card" id="verify-images-card">
+              <div class="card-header">
+                <div class="card-title">Captured Card Images</div>
+                <select id="image-variant-select" class="form-control" style="width:auto;min-height:34px;padding:4px 10px;">
+                  <option value="original">Original Image</option>
+                  <option value="processed">OCR Preprocessed</option>
+                </select>
+              </div>
+              <div id="verify-images-list" style="display:flex;flex-direction:column;gap:12px;"></div>
+            </section>
+
+            <section class="card" id="verify-ocr-card">
+              <div class="card-header">
+                <div class="card-title">Raw OCR Extracted Text</div>
+                <span id="ocr-status-badge" class="badge badge-info">-</span>
+              </div>
+              <pre id="raw-ocr-text" class="ocr-raw-box">Loading OCR output...</pre>
+              <div id="per-image-debug" style="margin-top:10px;font-size:12px;color:var(--text-muted);"></div>
+            </section>
+          </div>
+
+          <!-- Right: Editable Fixed-Field Form -->
+          <section class="card" id="verify-form-card">
+            <div class="card-header">
+              <div>
+                <div class="card-title">Verify Contact Fields</div>
+                <div style="font-size:12px;color:var(--text-muted);">Yellow-highlighted fields have lower OCR confidence and should be reviewed carefully.</div>
+              </div>
+            </div>
+
+            <form id="verify-form">
+              <h3 style="font-size:13px;text-transform:uppercase;color:var(--text-muted);margin-bottom:10px;">Personal Information</h3>
+              <div class="form-grid" style="margin-bottom:18px;">
+                <div class="form-group">
+                  <label class="form-label" for="f-full_name">Full Name <span id="conf-full_name"></span></label>
+                  <input class="form-control" id="f-full_name" name="full_name" type="text" />
+                </div>
+                <div class="form-group">
+                  <label class="form-label" for="f-designation">Designation <span id="conf-designation"></span></label>
+                  <input class="form-control" id="f-designation" name="designation" type="text" />
+                </div>
+                <div class="form-group full">
+                  <label class="form-label" for="f-company_name">Company Name <span id="conf-company_name"></span></label>
+                  <input class="form-control" id="f-company_name" name="company_name" type="text" />
+                </div>
+              </div>
+
+              <h3 style="font-size:13px;text-transform:uppercase;color:var(--text-muted);margin-bottom:10px;">Contact Information</h3>
+              <div class="form-grid" style="margin-bottom:18px;">
+                <div class="form-group">
+                  <label class="form-label" for="f-mobile_number">Mobile Number <span id="conf-mobile_number"></span></label>
+                  <input class="form-control" id="f-mobile_number" name="mobile_number" type="text" placeholder="+91 ..." />
+                </div>
+                <div class="form-group">
+                  <label class="form-label" for="f-alternate_number">Alternate Number <span id="conf-alternate_number"></span></label>
+                  <input class="form-control" id="f-alternate_number" name="alternate_number" type="text" />
+                </div>
+                <div class="form-group">
+                  <label class="form-label" for="f-whatsapp_number">WhatsApp Number <span id="conf-whatsapp_number"></span></label>
+                  <input class="form-control" id="f-whatsapp_number" name="whatsapp_number" type="text" />
+                </div>
+                <div class="form-group">
+                  <label class="form-label" for="f-email">Email <span id="conf-email"></span></label>
+                  <input class="form-control" id="f-email" name="email" type="email" />
+                </div>
+                <div class="form-group full">
+                  <label class="form-label" for="f-alternate_email">Alternate Email <span id="conf-alternate_email"></span></label>
+                  <input class="form-control" id="f-alternate_email" name="alternate_email" type="email" />
+                </div>
+              </div>
+
+              <h3 style="font-size:13px;text-transform:uppercase;color:var(--text-muted);margin-bottom:10px;">Business Information</h3>
+              <div class="form-grid" style="margin-bottom:18px;">
+                <div class="form-group">
+                  <label class="form-label" for="f-website">Website <span id="conf-website"></span></label>
+                  <input class="form-control" id="f-website" name="website" type="text" />
+                </div>
+                <div class="form-group">
+                  <label class="form-label" for="f-gst_number">GST Number <span id="conf-gst_number"></span></label>
+                  <input class="form-control" id="f-gst_number" name="gst_number" type="text" />
+                </div>
+                <div class="form-group full">
+                  <label class="form-label" for="f-address">Address <span id="conf-address"></span></label>
+                  <textarea class="form-control" id="f-address" name="address"></textarea>
+                </div>
+                <div class="form-group">
+                  <label class="form-label" for="f-city">City <span id="conf-city"></span></label>
+                  <input class="form-control" id="f-city" name="city" type="text" />
+                </div>
+                <div class="form-group">
+                  <label class="form-label" for="f-state">State <span id="conf-state"></span></label>
+                  <input class="form-control" id="f-state" name="state" type="text" />
+                </div>
+                <div class="form-group">
+                  <label class="form-label" for="f-country">Country <span id="conf-country"></span></label>
+                  <input class="form-control" id="f-country" name="country" type="text" />
+                </div>
+                <div class="form-group">
+                  <label class="form-label" for="f-pincode">PIN Code <span id="conf-pincode"></span></label>
+                  <input class="form-control" id="f-pincode" name="pincode" type="text" />
+                </div>
+              </div>
+
+              <h3 style="font-size:13px;text-transform:uppercase;color:var(--text-muted);margin-bottom:10px;">Social Media &amp; Additional</h3>
+              <div class="form-grid" style="margin-bottom:22px;">
+                <div class="form-group">
+                  <label class="form-label" for="f-linkedin">LinkedIn <span id="conf-linkedin"></span></label>
+                  <input class="form-control" id="f-linkedin" name="linkedin" type="text" />
+                </div>
+                <div class="form-group">
+                  <label class="form-label" for="f-instagram">Instagram <span id="conf-instagram"></span></label>
+                  <input class="form-control" id="f-instagram" name="instagram" type="text" />
+                </div>
+                <div class="form-group full">
+                  <label class="form-label" for="f-facebook">Facebook <span id="conf-facebook"></span></label>
+                  <input class="form-control" id="f-facebook" name="facebook" type="text" />
+                </div>
+                <div class="form-group full">
+                  <label class="form-label" for="f-other_details">Other Details</label>
+                  <textarea class="form-control" id="f-other_details" name="other_details"></textarea>
+                </div>
+              </div>
+
+              <div class="sticky-mobile-actions" style="display:flex;flex-wrap:wrap;gap:10px;justify-content:flex-end;border-top:1px solid var(--border);padding-top:16px;">
+                <a href="/admin/scanner.html" class="btn btn-secondary hide-on-mobile">Cancel</a>
+                <button id="save-draft-btn" class="btn btn-warning" type="button">Save Draft</button>
+                <button id="confirm-save-btn" class="btn btn-primary btn-lg" type="submit">Confirm &amp; Save</button>
+              </div>
+            </form>
+          </section>
+        </div>
+      </main>
+    </div>
+
+    <nav id="app-bottom-nav" class="bottom-nav"></nav>
+  </div>
+
+  <!-- Duplicate Warning Modal -->
+  <div id="duplicate-modal" class="modal-backdrop">
+    <div class="modal">
+      <div class="card-header">
+        <div class="card-title" style="color:var(--warning);">Possible Duplicate Contact Detected</div>
+        <button id="dup-close-btn" class="btn btn-secondary btn-sm" type="button">Close</button>
+      </div>
+      <p style="font-size:14px;color:var(--text-secondary);margin-bottom:12px;">
+        An existing contact in MySQL shares matching details. Please choose how to proceed:
+      </p>
+      <div id="duplicate-list" style="display:flex;flex-direction:column;gap:10px;margin-bottom:16px;"></div>
+      <div style="display:flex;flex-wrap:wrap;gap:10px;justify-content:flex-end;">
+        <button id="dup-cancel-btn" class="btn btn-secondary" type="button">Cancel</button>
+        <button id="dup-save-new-btn" class="btn btn-primary" type="button">Save as New Contact</button>
+      </div>
+    </div>
+  </div>
+
+  <script type="module" src="/js/verification.js"></script>
+</body>
+</html>

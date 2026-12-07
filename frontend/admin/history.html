@@ -1,0 +1,76 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <meta name="theme-color" content="#2563EB" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="default" />
+  <link rel="apple-touch-icon" href="/assets/icon-192.png" />
+  <link rel="manifest" href="/manifest.json" />
+  <title>Scan History — Smart Visiting Card Scanner</title>
+  <link rel="stylesheet" href="/css/styles.css" />
+</head>
+<body>
+  <div class="app-shell">
+    <aside id="app-sidebar" class="sidebar"></aside>
+
+    <div class="main-area">
+      <header class="topbar">
+        <div id="topbar-title" class="topbar-title">Scan History</div>
+        <div class="topbar-actions">
+          <select id="history-status-filter" class="form-control" style="width:auto;min-height:36px;">
+            <option value="all">All OCR Status</option>
+            <option value="success">Success</option>
+            <option value="partial">Partial</option>
+            <option value="failed">Failed</option>
+          </select>
+          <button id="mobile-logout-btn" class="btn btn-secondary btn-sm" type="button">Logout</button>
+        </div>
+      </header>
+
+      <main class="page-content">
+        <section class="card">
+          <div class="card-header">
+            <div id="history-count-title" class="card-title">Scan Activity Log</div>
+          </div>
+          <div class="table-wrap desktop-table-wrap">
+            <table class="data-table">
+              <thead>
+                <tr>
+                  <th>ID</th>
+                  <th>Session</th>
+                  <th>Action</th>
+                  <th>OCR Status</th>
+                  <th>Avg Confidence</th>
+                  <th>Time (ms)</th>
+                  <th>Contact</th>
+                  <th>Date</th>
+                  <th>Details</th>
+                </tr>
+              </thead>
+              <tbody id="history-tbody"></tbody>
+            </table>
+          </div>
+          <div id="history-mobile-list" class="mobile-only-cards"></div>
+        </section>
+      </main>
+    </div>
+
+    <nav id="app-bottom-nav" class="bottom-nav"></nav>
+  </div>
+
+  <!-- History Detail Modal -->
+  <div id="history-modal" class="modal-backdrop">
+    <div class="modal">
+      <div class="card-header">
+        <div class="card-title">Scan Session Debug Details</div>
+        <button id="close-history-modal-btn" class="btn btn-secondary btn-sm" type="button">Close</button>
+      </div>
+      <div id="history-modal-body"></div>
+    </div>
+  </div>
+
+  <script type="module" src="/js/history.js"></script>
+</body>
+</html>

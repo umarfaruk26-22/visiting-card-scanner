@@ -1,0 +1,192 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <meta name="theme-color" content="#2563EB" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="default" />
+  <link rel="apple-touch-icon" href="/assets/icon-192.png" />
+  <link rel="manifest" href="/manifest.json" />
+  <title>All Contacts — Smart Visiting Card Scanner</title>
+  <link rel="stylesheet" href="/css/styles.css" />
+</head>
+<body>
+  <div class="app-shell">
+    <aside id="app-sidebar" class="sidebar"></aside>
+
+    <div class="main-area">
+      <header class="topbar">
+        <div id="topbar-title" class="topbar-title">All Contacts</div>
+        <div class="topbar-actions">
+          <button id="open-add-modal-btn" class="btn btn-secondary btn-sm" type="button">+ Add Manual</button>
+          <a href="/admin/scanner.html" class="btn btn-primary btn-sm">+ Scan Card</a>
+          <button id="mobile-logout-btn" class="btn btn-secondary btn-sm" type="button">Logout</button>
+        </div>
+      </header>
+
+      <main class="page-content">
+        <!-- Search, Filters & Excel Export Toolbar -->
+        <section class="card" style="margin-bottom:16px;">
+          <div style="display:flex;gap:8px;align-items:center;">
+            <input id="search-input" class="form-control" type="search" placeholder="Search name, company, mobile, email..." style="flex:1;" />
+            <button id="mobile-filter-btn" class="btn btn-secondary btn-sm mobile-filter-toggle" type="button">Filters</button>
+          </div>
+
+          <div id="filters-drawer" class="filters-collapsible collapsed-mobile" style="margin-top:12px;">
+            <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(160px,1fr));gap:10px;align-items:end;">
+              <div class="form-group">
+                <label class="form-label" for="status-filter">Verification Status</label>
+                <select id="status-filter" class="form-control">
+                  <option value="all">All Statuses</option>
+                  <option value="verified">Verified</option>
+                  <option value="pending_verification">Pending Verification</option>
+                  <option value="draft">Draft</option>
+                </select>
+              </div>
+              <div class="form-group">
+                <label class="form-label" for="date-from">From Date</label>
+                <input id="date-from" class="form-control" type="date" />
+              </div>
+              <div class="form-group">
+                <label class="form-label" for="date-to">To Date</label>
+                <input id="date-to" class="form-control" type="date" />
+              </div>
+              <div class="form-group">
+                <label class="form-label" for="sort-select">Sort By</label>
+                <select id="sort-select" class="form-control">
+                  <option value="scan_date:desc">Newest Scan</option>
+                  <option value="scan_date:asc">Oldest Scan</option>
+                  <option value="full_name:asc">Name (A-Z)</option>
+                  <option value="full_name:desc">Name (Z-A)</option>
+                </select>
+              </div>
+            </div>
+
+            <div style="display:flex;flex-wrap:wrap;gap:8px;justify-content:space-between;align-items:center;margin-top:12px;padding-top:12px;border-top:1px solid var(--border);">
+              <div style="display:flex;flex-wrap:wrap;gap:8px;">
+                <button id="apply-filters-btn" class="btn btn-primary btn-sm" type="button">Apply</button>
+                <button id="clear-filters-btn" class="btn btn-secondary btn-sm" type="button">Reset</button>
+              </div>
+              <div style="display:flex;flex-wrap:wrap;gap:8px;">
+                <button id="export-selected-btn" class="btn btn-secondary btn-sm" type="button" disabled>Export Selected (0)</button>
+                <button id="export-filtered-btn" class="btn btn-secondary btn-sm" type="button">Export Filtered</button>
+                <button id="export-all-btn" class="btn btn-success btn-sm" type="button">Export All Excel</button>
+              </div>
+            </div>
+          </div>
+        </section>
+
+        <!-- Contacts Table (Desktop) & Cards (Mobile) -->
+        <section class="card">
+          <div class="card-header">
+            <div id="contacts-count-label" class="card-title">Contacts</div>
+          </div>
+
+          <div class="table-wrap desktop-table-wrap">
+            <table class="data-table">
+              <thead>
+                <tr>
+                  <th style="width:36px;"><input id="select-all-chk" type="checkbox" aria-label="Select all" /></th>
+                  <th>ID</th>
+                  <th>Full Name</th>
+                  <th>Company</th>
+                  <th>Designation</th>
+                  <th>Mobile</th>
+                  <th>Email</th>
+                  <th>City</th>
+                  <th>Scanned Date</th>
+                  <th>Status</th>
+                  <th>Actions</th>
+                </tr>
+              </thead>
+              <tbody id="contacts-tbody"></tbody>
+            </table>
+          </div>
+
+          <div id="contacts-mobile-list" class="mobile-only-cards"></div>
+
+          <div style="display:flex;justify-content:space-between;align-items:center;margin-top:16px;flex-wrap:wrap;gap:10px;">
+            <div id="pagination-info" style="font-size:13px;color:var(--text-muted);"></div>
+            <div style="display:flex;gap:8px;">
+              <button id="prev-page-btn" class="btn btn-secondary btn-sm" type="button">Previous</button>
+              <button id="next-page-btn" class="btn btn-secondary btn-sm" type="button">Next</button>
+            </div>
+          </div>
+        </section>
+      </main>
+    </div>
+
+    <nav id="app-bottom-nav" class="bottom-nav"></nav>
+  </div>
+
+  <!-- Add New Contact Modal -->
+  <div id="add-contact-modal" class="modal-backdrop">
+    <div class="modal">
+      <div class="card-header">
+        <div class="card-title">Add New Contact Manually</div>
+        <button id="close-add-modal-btn" class="btn btn-secondary btn-sm" type="button">Close</button>
+      </div>
+      <form id="add-contact-form" class="form-grid">
+        <div class="form-group">
+          <label class="form-label">Full Name</label>
+          <input class="form-control" name="full_name" type="text" required />
+        </div>
+        <div class="form-group">
+          <label class="form-label">Designation</label>
+          <input class="form-control" name="designation" type="text" />
+        </div>
+        <div class="form-group full">
+          <label class="form-label">Company Name</label>
+          <input class="form-control" name="company_name" type="text" />
+        </div>
+        <div class="form-group">
+          <label class="form-label">Mobile Number</label>
+          <input class="form-control" name="mobile_number" type="text" placeholder="+91 ..." />
+        </div>
+        <div class="form-group">
+          <label class="form-label">WhatsApp Number</label>
+          <input class="form-control" name="whatsapp_number" type="text" />
+        </div>
+        <div class="form-group">
+          <label class="form-label">Email</label>
+          <input class="form-control" name="email" type="email" />
+        </div>
+        <div class="form-group">
+          <label class="form-label">Website</label>
+          <input class="form-control" name="website" type="text" />
+        </div>
+        <div class="form-group">
+          <label class="form-label">City</label>
+          <input class="form-control" name="city" type="text" />
+        </div>
+        <div class="form-group">
+          <label class="form-label">PIN Code</label>
+          <input class="form-control" name="pincode" type="text" />
+        </div>
+        <div class="form-group full">
+          <label class="form-label">Address</label>
+          <textarea class="form-control" name="address"></textarea>
+        </div>
+        <div class="form-group full" style="display:flex;flex-direction:row;justify-content:flex-end;gap:10px;">
+          <button id="cancel-add-btn" class="btn btn-secondary" type="button">Cancel</button>
+          <button class="btn btn-primary" type="submit">Save Contact</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- View Original Card Images Modal -->
+  <div id="orig-img-modal" class="modal-backdrop">
+    <div class="modal">
+      <div class="card-header">
+        <div class="card-title">Original Visiting Card Images</div>
+        <button id="close-orig-modal-btn" class="btn btn-secondary btn-sm" type="button">Close</button>
+      </div>
+      <div id="orig-img-body" style="display:flex;flex-direction:column;gap:12px;"></div>
+    </div>
+  </div>
+
+  <script type="module" src="/js/contacts.js"></script>
+</body>
+</html>
