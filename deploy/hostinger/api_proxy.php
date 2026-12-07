@@ -1,5 +1,6 @@
 <?php
 // Reverse Proxy & Auto-Starter for Smart Visiting Card Scanner (Hostinger Shared Hosting)
+@set_time_limit(180);
 $app_dir     = '/home/u121474497/cardscanner_app';
 $socket_path = $app_dir . '/fastapi.sock';
 $runner      = $app_dir . '/run_backend.sh';

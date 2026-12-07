@@ -30,21 +30,24 @@ def init_database() -> None:
     """Create MySQL database if needed, create tables, and seed admin & defaults."""
     settings = get_settings()
 
-    # 1. Ensure database exists
-    server_engine = create_engine(
-        settings.server_url_without_db,
-        pool_pre_ping=True,
-        future=True,
-    )
-    with server_engine.connect() as conn:
-        conn.execute(
-            text(
-                f"CREATE DATABASE IF NOT EXISTS `{settings.DB_NAME}` "
-                "CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci"
-            )
+    # 1. Ensure database exists (skip gracefully if managed host pre-created DB without global CREATE privilege)
+    try:
+        server_engine = create_engine(
+            settings.server_url_without_db,
+            pool_pre_ping=True,
+            future=True,
         )
-        conn.commit()
-    server_engine.dispose()
+        with server_engine.connect() as conn:
+            conn.execute(
+                text(
+                    f"CREATE DATABASE IF NOT EXISTS `{settings.DB_NAME}` "
+                    "CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci"
+                )
+            )
+            conn.commit()
+        server_engine.dispose()
+    except Exception:
+        pass
 
     # 2. Create all ORM tables
     Base.metadata.create_all(bind=engine)
