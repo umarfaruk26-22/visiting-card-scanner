@@ -1,0 +1,30 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <meta name="theme-color" content="#2563EB" />
+  <link rel="manifest" href="/manifest.json" />
+  <title>Admin Panel — CardScanner CRM</title>
+  <link rel="stylesheet" href="/css/styles.css" />
+</head>
+<body>
+  <div class="login-page">
+    <div class="card" style="text-align:center;min-width:260px;">
+      <div class="spinner"></div>
+      <div style="font-weight:600;">Opening Admin Panel...</div>
+    </div>
+  </div>
+  <script type="module">
+    import { apiFetch } from "/js/api.js";
+    (async () => {
+      try {
+        await apiFetch("/api/auth/me");
+        window.location.replace("/admin/dashboard.html");
+      } catch {
+        window.location.replace("/admin/login.html");
+      }
+    })();
+  </script>
+</body>
+</html>

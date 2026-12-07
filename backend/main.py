@@ -123,7 +123,7 @@ if FRONTEND_DIR.exists():
     @app.get("/admin")
     @app.get("/admin/")
     def admin_root():
-        return RedirectResponse(url="/admin/dashboard.html")
+        return FileResponse(str(FRONTEND_DIR / "admin" / "index.html"))
 
     @app.get("/admin/{page_name}.html")
     def serve_admin_html_page(page_name: str):
@@ -132,6 +132,14 @@ if FRONTEND_DIR.exists():
         if not candidate.exists():
             return RedirectResponse(url="/admin/login.html")
         return FileResponse(str(candidate))
+
+    @app.get("/admin/{page_name}")
+    def serve_admin_clean_page(page_name: str):
+        safe_name = Path(page_name).name
+        candidate = FRONTEND_DIR / "admin" / f"{safe_name}.html"
+        if candidate.exists():
+            return FileResponse(str(candidate))
+        return RedirectResponse(url="/admin/login.html")
 
     @app.get("/{page_name}.html")
     def serve_html_page(page_name: str):
