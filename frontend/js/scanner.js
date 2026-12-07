@@ -391,7 +391,7 @@ async function uploadAndProcess() {
     formData.append("session_id", state.sessionId);
     formData.append("sides", JSON.stringify(items.map((i) => i.side)));
     for (const i of items) {
-      formData.append("files", i.blob, i.name);
+      formData.append("files[]", i.blob, i.name);
     }
 
     const uploadRes = await apiFetch("/api/scan/upload", {

@@ -1,10 +1,22 @@
 """FastAPI application entrypoint, OCR singleton lifecycle, protected media & PWA serving."""
 
+import os
+
+# Keep OpenMP / OpenBLAS / OpenCV thread pools bounded for shared hosting LVE limits
+os.environ.setdefault("OMP_NUM_THREADS", "1")
+os.environ.setdefault("OPENBLAS_NUM_THREADS", "1")
+os.environ.setdefault("MKL_NUM_THREADS", "1")
+os.environ.setdefault("NUMEXPR_NUM_THREADS", "1")
+os.environ.setdefault("VECLIB_MAXIMUM_THREADS", "1")
+
 from contextlib import asynccontextmanager
 from pathlib import Path
 from typing import Optional
 
+import cv2
 from fastapi import Depends, FastAPI, Header, HTTPException, Query
+
+cv2.setNumThreads(1)
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import FileResponse, RedirectResponse
 from fastapi.staticfiles import StaticFiles

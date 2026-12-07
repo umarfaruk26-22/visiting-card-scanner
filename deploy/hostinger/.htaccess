@@ -1,0 +1,17 @@
+RewriteEngine On
+RewriteBase /
+
+# Pass Authorization header through Apache to PHP proxy
+RewriteCond %{HTTP:Authorization} .
+RewriteRule .* - [E=HTTP_AUTHORIZATION:%{HTTP:Authorization}]
+
+# Serve static assets & HTML files directly when present
+RewriteCond %{REQUEST_FILENAME} -f [OR]
+RewriteCond %{REQUEST_FILENAME} -d
+RewriteRule ^ - [L]
+
+# Route all API requests & FastAPI paths through api_proxy.php
+RewriteRule ^(api|docs|openapi\.json|redoc) api_proxy.php [QSA,L]
+
+# Route /admin -> /admin/dashboard.html
+RewriteRule ^admin/?$ admin/dashboard.html [L]

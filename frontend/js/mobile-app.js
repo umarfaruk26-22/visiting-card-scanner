@@ -359,7 +359,7 @@ async function processCards() {
     const fd = new FormData();
     fd.append("session_id", state.sessionId);
     fd.append("sides", JSON.stringify(items.map((i) => i.side)));
-    for (const i of items) fd.append("files", i.blob, i.name);
+    for (const i of items) fd.append("files[]", i.blob, i.name);
 
     await scanFetch("/api/scan/upload", { method: "POST", body: fd });
     setLoading(true, "Reading card with PaddleOCR...");

@@ -159,17 +159,20 @@ def create_scan_session(
 async def upload_card_images(
     session_id: str = Form(...),
     sides: Optional[str] = Form(default=None),
-    files: List[UploadFile] = File(...),
+    files: Optional[List[UploadFile]] = File(default=None),
+    files_bracket: Optional[List[UploadFile]] = File(default=None, alias="files[]"),
     x_scan_token: Optional[str] = Header(default=None, alias="X-Scan-Token"),
     current_user: Optional[User] = Depends(get_optional_user),
     db: Session = Depends(get_db),
 ):
     """Upload one or more visiting card images (front/back/additional) into a session."""
-    if not files:
+    merged_files = [*(files or []), *(files_bracket or [])]
+    if not merged_files:
         raise HTTPException(
             status_code=status.HTTP_400_BAD_REQUEST,
             detail="At least one image file is required",
         )
+    files = merged_files
 
     session = _get_authorized_session(session_id, current_user, x_scan_token, db)
     settings = get_settings()
