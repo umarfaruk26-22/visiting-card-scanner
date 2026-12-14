@@ -92,3 +92,52 @@ def test_logo_subtitle_company_merge_and_services_not_picked_as_name():
     assert f["full_name"] is None
     assert f["mobile_number"] == "9824537861"
     assert res["conflicts"] == {}
+
+
+def test_allcaps_person_with_designation_spaced_phone_and_tagline_guard():
+    lines = [
+        OCRLine("surati", 0.95, [[700, 80], [820, 80], [820, 115], [700, 115]], [700, 80, 820, 115], 35.0, 97.5, 700.0, "front", 1),
+        OCRLine("multiprints", 0.94, [[820, 150], [860, 150], [860, 290], [820, 290]], [820, 150, 860, 290], 140.0, 220.0, 820.0, "front", 1),
+        OCRLine("Where Artistry Meets Precision", 0.96, [[320, 420], [720, 420], [720, 448], [320, 448]], [320, 420, 720, 448], 28.0, 434.0, 320.0, "front", 1),
+        OCRLine("RIDVAN SURATI", 0.97, [[580, 160], [840, 160], [840, 196], [580, 196]], [580, 160, 840, 196], 36.0, 178.0, 580.0, "back", 2),
+        OCRLine("Proprietor", 0.96, [[740, 210], [860, 210], [860, 234], [740, 234]], [740, 210, 860, 234], 24.0, 222.0, 740.0, "back", 2),
+        OCRLine("93 28 22 11 51", 0.96, [[680, 330], [880, 330], [880, 358], [680, 358]], [680, 330, 880, 358], 28.0, 344.0, 680.0, "back", 2),
+        OCRLine("Nutan Building, Near Tambu Chowki", 0.95, [[400, 370], [750, 370], [750, 394], [400, 394]], [400, 370, 750, 394], 24.0, 382.0, 400.0, "back", 2),
+        OCRLine("Jordern Road, Dariyapur, Ahmedabad", 0.95, [[400, 410], [750, 410], [750, 434], [400, 434]], [400, 410, 750, 434], 24.0, 422.0, 400.0, "back", 2),
+        OCRLine("ridvansurati@gmail.com", 0.98, [[400, 450], [650, 450], [650, 474], [400, 474]], [400, 450, 650, 474], 24.0, 462.0, 400.0, "back", 2),
+    ]
+    res = extract_fields_from_ocr_lines(lines)
+    f = res["fields"]
+    assert f["full_name"] == "RIDVAN SURATI"
+    assert f["designation"] == "Proprietor"
+    assert f["company_name"] == "surati multiprints"
+    assert f["mobile_number"] == "9328221151"
+    assert f["email"] == "ridvansurati@gmail.com"
+    assert f["city"] == "Ahmedabad"
+    assert f["state"] == "Gujarat"
+    assert "Where Artistry Meets Precision" in (f["other_details"] or "")
+
+
+def test_mixed_lines_per_segment_whatsapp_degree_filter_and_city_address():
+    lines = [
+        _mk_line("APEX INFRA TECH", y=40, height=34, side="front"),
+        _mk_line("Karan Patel (B.Com) | +91 99999 88888", y=110, height=26, side="front"),
+        _mk_line("Managing Partner", y=145, height=22, side="front"),
+        _mk_line("Ph: 079-26581234 / WA: +91 98250 11223", y=190, height=22, side="front"),
+        _mk_line("305, Titanium City Centre", y=230, height=22, side="front"),
+        _mk_line("Satellite, Ahmedabad", y=260, height=22, side="front"),
+        _mk_line("Web: apexinfra.tech | Insta: @apex_infra", y=300, height=22, side="front"),
+    ]
+    res = extract_fields_from_ocr_lines(lines)
+    f = res["fields"]
+    assert f["full_name"] == "Karan Patel"
+    assert f["company_name"] == "APEX INFRA TECH"
+    assert f["designation"] == "Managing Partner"
+    assert f["whatsapp_number"] == "+91 98250 11223"
+    assert f["mobile_number"] == "+91 99999 88888"
+    assert f["alternate_number"] == "07926581234"
+    assert f["website"] == "apexinfra.tech"
+    assert f["instagram"] == "@apex_infra"
+    assert f["city"] == "Ahmedabad"
+    assert "305, Titanium City Centre" in (f["address"] or "")
+    assert "Satellite, Ahmedabad" in (f["address"] or "")

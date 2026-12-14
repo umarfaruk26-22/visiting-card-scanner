@@ -71,7 +71,7 @@ def _detect_and_warp_card(img: np.ndarray) -> Tuple[np.ndarray, bool]:
     for cnt in contours:
         area = cv2.contourArea(cnt)
         # Only warp if detected quadrilateral is clearly a card inside a larger background
-        if area < small_area * 0.25 or area > small_area * 0.94:
+        if area < small_area * 0.35 or area > small_area * 0.90:
             continue
         peri = cv2.arcLength(cnt, True)
         approx = cv2.approxPolyDP(cnt, 0.02 * peri, True)
@@ -91,8 +91,14 @@ def _detect_and_warp_card(img: np.ndarray) -> Tuple[np.ndarray, bool]:
             if max_w < 200 or max_h < 120:
                 continue
 
+            # Standard visiting card proportions (~1.15:1 to 2.4:1); avoid cropping inner banners/strips
             aspect = max(max_w, max_h) / max(1, min(max_w, max_h))
-            if aspect > 3.2:
+            if aspect < 1.15 or aspect > 2.4:
+                continue
+
+            # Ensure contour genuinely fills its bounding rect (reject irregular interior shapes)
+            rect_area = max(1.0, float(max_w * max_h) * (scale * scale))
+            if (area / rect_area) < 0.78:
                 continue
 
             dst = np.array(
@@ -312,9 +318,14 @@ def preprocess_card_image(
     else:
         final_img = sharpened
 
-    # 9. Add clean border margin so edge-touching logos/phone numbers aren't clipped by detector
+    # 9. Add clean neutral margin using median border color so edge-touching text isn't clipped or smeared
+    border_pixels = np.concatenate(
+        [final_img[0, :], final_img[-1, :], final_img[:, 0], final_img[:, -1]],
+        axis=0,
+    )
+    pad_color = [int(v) for v in np.median(border_pixels, axis=0)]
     final_img = cv2.copyMakeBorder(
-        final_img, 48, 48, 48, 48, borderType=cv2.BORDER_REPLICATE
+        final_img, 36, 36, 36, 36, borderType=cv2.BORDER_CONSTANT, value=pad_color
     )
 
     processed_path.parent.mkdir(parents=True, exist_ok=True)

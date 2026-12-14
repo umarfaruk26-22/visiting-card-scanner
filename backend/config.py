@@ -2,7 +2,7 @@
 
 from functools import lru_cache
 from pathlib import Path
-from typing import List
+from typing import List, Optional
 from urllib.parse import quote_plus
 
 from pydantic_settings import BaseSettings, SettingsConfigDict
@@ -48,6 +48,9 @@ class Settings(BaseSettings):
     MIN_IMAGE_HEIGHT: int = 250
 
     OCR_LANG: str = "en"
+    OCR_VERSION: Optional[str] = None
+    OCR_USE_DOC_ORIENTATION: bool = True
+    OCR_USE_TEXTLINE_ORIENTATION: bool = True
     PADDLE_PDX_DISABLE_MODEL_SOURCE_CHECK: str = "True"
 
     @property

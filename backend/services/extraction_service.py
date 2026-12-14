@@ -153,6 +153,26 @@ COMPANY_SUFFIXES: Tuple[str, ...] = (
     "ventures",
     "labs",
     "laboratory",
+    "prints",
+    "multiprints",
+    "printers",
+    "press",
+    "graphics",
+    "creation",
+    "creations",
+    "realtors",
+    "realty",
+    "jewels",
+    "gems",
+    "impex",
+    "medicals",
+    "pharmacy",
+    "foods",
+    "steels",
+    "metals",
+    "plastics",
+    "chemicals",
+    "garments",
     "& co.",
     "& co",
     "& sons",
@@ -295,6 +315,25 @@ ADDRESS_KEYWORDS: Tuple[str, ...] = (
     "shop no",
     "suite",
     "gala no",
+    "centre",
+    "center",
+    "circle",
+    "square",
+    "park",
+    "layout",
+    "society",
+    "soc.",
+    "apartments",
+    "residency",
+    "chowki",
+    "gali",
+    "baug",
+    "pura",
+    "peth",
+    "ganj",
+    "cross road",
+    "ring road",
+    "bypass",
 )
 
 INDIAN_STATES: Dict[str, str] = {
@@ -435,6 +474,18 @@ COUNTRIES: Dict[str, str] = {
 }
 
 NAME_PREFIXES = ("mr.", "mr", "mrs.", "mrs", "ms.", "ms", "miss", "dr.", "dr", "prof.", "er.", "ca", "adv.", "shri")
+SLOGAN_STARTERS = {
+    "where", "your", "our", "we", "the", "all", "best", "one", "since",
+    "making", "creating", "building", "delivering", "discover", "experience",
+    "welcome", "thank", "serving", "connecting", "bringing",
+}
+SLOGAN_WORDS = {
+    "precision", "artistry", "excellence", "innovation", "innovative", "creative",
+    "creativity", "promise", "passion", "dream", "dreams", "future", "success",
+    "believe", "trust", "trusted", "reliable", "affordable", "leading", "premier",
+    "complete", "ultimate", "perfect", "craftsmanship", "perfection", "satisfaction",
+    "commitment", "integrity", "vision", "mission", "meets", "beyond", "guaranteed",
+}
 
 
 # ---------------- Regex Patterns ----------------
@@ -448,10 +499,25 @@ GSTIN_RE = re.compile(
 )
 PINCODE_RE = re.compile(r"(?<!\d)([1-9]\d{5})(?!\d)")
 PHONE_RE = re.compile(
-    r"(?:(?:\+|00)\d{1,3}[\s\-.]?)?(?:\(?\d{2,5}\)?[\s\-.]?)?\d{3,5}[\s\-.]?\d{3,5}(?:[\s\-.]?\d{2,5})?"
+    r"(?:(?:\+|00)\d{1,3}[\s\-.]?)?"
+    r"(?:\(?\d{2,5}\)?[\s\-.]?)?"
+    r"(?:\d{2}(?:[\s\-.]\d{2}){4}|\d{3,5}(?:[\s\-.]?\d{2,5}){1,3})"
 )
 URL_RE = re.compile(
-    r"(?:https?://|www\.)[^\s,;<>\"')]+|\b[a-zA-Z0-9\-]+\.(?:com|in|co\.in|org|net|io|ai|biz|info|co|edu|gov|org\.in|net\.in)\b(?:/[^\s,;<>\"')]*)?",
+    r"(?:https?://|www\.)[^\s,;<>\"')]+|"
+    r"\b(?:[a-zA-Z0-9\-]+\.)+(?:com|in|co\.in|co\.uk|org|net|io|ai|biz|info|co|edu|gov|org\.in|net\.in|tech|online|store|shop|app|dev|me|us|ae|uk|agency|design|studio|cloud|pro)\b(?:/[^\s,;<>\"')]*)?",
+    re.IGNORECASE,
+)
+DEGREE_TOKEN_RE = re.compile(
+    r"^(?:b\.com|m\.com|b\.tech|m\.tech|b\.ed|m\.ed|b\.sc|m\.sc|b\.a|m\.a|b\.e|m\.e|ph\.d|ll\.b|ll\.m)$",
+    re.IGNORECASE,
+)
+DEGREE_SUFFIX_RE = re.compile(
+    r"(?:\s*,\s*|\s*\(\s*)(?:b\.?com|m\.?com|b\.?tech|m\.?tech|b\.?ed|m\.?ed|b\.?sc|m\.?sc|b\.?a|m\.?a|b\.?e|m\.?e|m\.?b\.?a|b\.?b\.?a|ph\.?d|ll\.?b|ll\.?m)\s*\)?$",
+    re.IGNORECASE,
+)
+INSTA_HANDLE_RE = re.compile(
+    r"\b(?:instagram|insta|ig)\b[:.\-\s]*@?([a-zA-Z0-9._]{3,30})",
     re.IGNORECASE,
 )
 WHATSAPP_HINT_RE = re.compile(r"\b(whatsapp|whats\s*app|w/?a)\b", re.IGNORECASE)
@@ -481,8 +547,8 @@ def _normalize_phone(raw: str) -> Optional[str]:
     # Reject unlikely short/long numeric tokens (e.g. years, pin codes, GST digits)
     if len(digits_only) < 8 or len(digits_only) > 15:
         return None
-    # Reject 6-digit pincode or consecutive repeated garbage
-    if len(set(digits_only)) <= 2:
+    # Reject identical repeated digit garbage (e.g. 0000000000), while allowing VIP numbers like 99999 88888
+    if len(set(digits_only)) == 1:
         return None
 
     # Format Indian numbers neatly while preserving +91 or leading 0
@@ -538,6 +604,8 @@ def _is_address_line(text: str) -> bool:
         return True
     if any(re.search(rf"\b{re.escape(st)}\b", low) for st in INDIAN_STATES):
         return True
+    if any(re.search(rf"\b{re.escape(ct)}\b", low) for ct in MAJOR_CITIES):
+        return True
     # Multiple comma-separated address segments with digits
     if text.count(",") >= 2 and re.search(r"\d", text):
         return True
@@ -559,7 +627,10 @@ def _extract_location_from_text(
     # Check explicit PIN code (avoid picking numbers from phone lines unless labeled)
     for line in lines_text:
         if PHONE_RE.search(line) and not (
-            "pin" in line.lower() or "," in line or any(st in line.lower() for st in INDIAN_STATES)
+            "pin" in line.lower()
+            or "," in line
+            or any(st in line.lower() for st in INDIAN_STATES)
+            or any(ct in line.lower() for ct in MAJOR_CITIES)
         ):
             # Might be a phone line; skip raw 6-digit match unless clearly pin/address
             if _normalize_phone(line):
@@ -567,6 +638,7 @@ def _extract_location_from_text(
         # Remove phone/GST segments before searching for 6-digit PIN
         scrubbed = GSTIN_RE.sub(" ", line)
         scrubbed = re.sub(r"(?:\+91[\s\-]?)?\b[6-9]\d{4}[\s\-]?\d{5}\b", " ", scrubbed)
+        scrubbed = re.sub(r"(?:\+91[\s\-]?)?\b\d{2}(?:[\s\-.]\d{2}){4}\b", " ", scrubbed)
         # Also handle spaced PIN codes like "400 001"
         spaced_pin = re.search(r"(?<!\d)([1-9]\d{2})\s(\d{3})(?!\d)", scrubbed)
         if spaced_pin:
@@ -623,6 +695,22 @@ def _contains_non_person_keyword(text: str) -> bool:
     return False
 
 
+def _has_nearby_designation(
+    line: OCRLine,
+    designation_lines: Optional[List[OCRLine]],
+    max_dist_mult: float = 2.4,
+) -> bool:
+    """Return True if a designation line sits immediately above/below `line` on the same image."""
+    if not designation_lines:
+        return False
+    for dl in designation_lines:
+        if dl.image_id == line.image_id and abs(dl.y_center - line.y_center) <= max(
+            60.0, line.height * max_dist_mult
+        ):
+            return True
+    return False
+
+
 def _score_name_candidate(
     line: OCRLine,
     median_height: float,
@@ -631,6 +719,9 @@ def _score_name_candidate(
     """Score how likely a clean line is to be a person's full name."""
     text = line.text.strip()
     if not text or len(text) < 3 or len(text) > 50:
+        return -1.0
+    # Quoted lines are almost always slogans / taglines, not person names
+    if (text.startswith(('"', "'", "\u201c", "\u2018")) or text.endswith(('"', "'", "\u201d", "\u2019"))):
         return -1.0
     # Service/bullet lines ending in comma or containing slashes/ampersands are not person names
     if text.endswith(",") or text.endswith(";") or "/" in text or "&" in text:
@@ -647,8 +738,16 @@ def _score_name_candidate(
     if URL_RE.search(text) or EMAIL_RE.search(text):
         return -1.0
 
+    low_clean = re.sub(r"\s+", " ", text.lower())
+    if low_clean in INDIAN_STATES or low_clean in MAJOR_CITIES or low_clean in COUNTRIES:
+        return -1.0
+
     words = [w for w in re.split(r"\s+", text) if w]
     if len(words) < 1 or len(words) > 5:
+        return -1.0
+
+    low_words = [w.lower().strip(".,;:") for w in words]
+    if low_words[0] in SLOGAN_STARTERS or any(lw in SLOGAN_WORDS for lw in low_words):
         return -1.0
 
     score = 0.42
@@ -677,11 +776,8 @@ def _score_name_candidate(
         score += 0.08
 
     # Proximity to a designation line on the same image is a strong signal for a real person's name
-    if designation_lines:
-        for dl in designation_lines:
-            if dl.image_id == line.image_id and abs(dl.y_center - line.y_center) <= max(60.0, line.height * 2.4):
-                score += 0.14
-                break
+    if _has_nearby_designation(line, designation_lines):
+        score += 0.16
 
     if line.side == "front":
         score += 0.06
@@ -736,8 +832,9 @@ def _extract_logo_company_headers(
                 oy_center > ly_center + line.height * 0.22
                 and oy1 <= ly2 + line.height * 1.35
                 and ox1 >= lx1 - 40
-                and ox2 <= max(lx2 + line.height * 1.5, lx1 + line.height * 4.5)
+                and ox2 <= max(lx2 + line.height * 2.5, lx1 + line.height * 5.5)
                 and other.height <= line.height * 0.65
+                and not (otext.startswith(('"', "'", "\u201c")) and len(otext.split()) >= 3)
             ):
                 sub_indices.append(j)
                 sub_lines.append(other)
@@ -755,12 +852,59 @@ def _extract_logo_company_headers(
             consumed.add(idx)
             consumed.update(sub_indices)
 
+    # Also pair a short brand word immediately above/left of a single-word company suffix (e.g. "surati" + vertical "multiprints")
+    for idx, line in enumerate(lines):
+        if idx in consumed or line.side != "front":
+            continue
+        text = line.text.strip()
+        words = text.split()
+        if (
+            not text
+            or len(words) > 2
+            or text.startswith(('"', "'", "\u201c"))
+            or _is_company_line(text)
+            or _is_designation_line(text)
+            or _is_address_line(text)
+            or EMAIL_RE.search(text)
+            or URL_RE.search(text)
+            or _normalize_phone(text)
+        ):
+            continue
+
+        lx1, ly1, lx2, ly2 = line.bbox
+        for j, other in enumerate(lines):
+            if j == idx or j in consumed or other.image_id != line.image_id:
+                continue
+            otext = other.text.strip()
+            if len(otext.split()) != 1 or not _is_company_line(otext):
+                continue
+            ox1, oy1, ox2, oy2 = other.bbox
+            horiz_close = (ox1 >= lx1 - 40) and (ox1 <= lx2 + max(80.0, line.height * 2.5))
+            vert_close = (oy1 >= ly1 - 10) and (oy1 <= ly2 + max(80.0, line.height * 2.5))
+            if horiz_close and vert_close:
+                candidates.append(
+                    CandidateItem(
+                        f"{text} {otext}",
+                        min(0.94, float(min(line.confidence, other.confidence))),
+                        line.side,
+                    )
+                )
+                consumed.add(idx)
+                consumed.add(j)
+                break
+
     return candidates, consumed
 
 
-def _score_company_candidate(line: OCRLine, median_height: float) -> float:
+def _score_company_candidate(
+    line: OCRLine,
+    median_height: float,
+    designation_lines: Optional[List[OCRLine]] = None,
+) -> float:
     text = line.text.strip()
     if not text or len(text) < 2:
+        return -1.0
+    if text.startswith(('"', "'", "\u201c", "\u2018")) or text.endswith(('"', "'", "\u201d", "\u2019")):
         return -1.0
     if text.endswith(",") or text.endswith(";"):
         return -1.0
@@ -779,12 +923,23 @@ def _score_company_candidate(line: OCRLine, median_height: float) -> float:
         ):
             return -1.0
 
+    has_company_kw = _is_company_line(text)
+    words = text.split()
+    # An ALL-CAPS person name sitting directly next to a designation (e.g. "RIDVAN SURATI" / "Proprietor")
+    # must not be misclassified as the company name unless it has an explicit company keyword.
+    if (
+        not has_company_kw
+        and 2 <= len(words) <= 4
+        and _has_nearby_designation(line, designation_lines, max_dist_mult=2.2)
+    ):
+        return -1.0
+
     score = 0.0
-    if _is_company_line(text):
+    if has_company_kw:
         score += 0.72
-    elif text.isupper() and 1 <= len(text.split()) <= 5 and not re.search(r"\d", text):
+    elif text.isupper() and 1 <= len(words) <= 5 and not re.search(r"\d", text):
         # Uppercase brand header without person prefixes
-        first = text.split()[0].lower()
+        first = words[0].lower()
         if first not in NAME_PREFIXES:
             score += 0.52
 
@@ -862,12 +1017,15 @@ def extract_fields_from_ocr_lines(lines: List[OCRLine]) -> Dict[str, Any]:
 
         line_conf = float(line.confidence)
         line_consumed = False
+        remainder_text = raw_text
 
         # 1. GSTIN extraction
         gst_matches = GSTIN_RE.findall(raw_text)
         if gst_matches:
             for gm in gst_matches:
                 gst_candidates.append((gm.upper(), min(0.99, line_conf)))
+            remainder_text = GSTIN_RE.sub(" ", remainder_text)
+            remainder_text = GST_LABEL_RE.sub(" ", remainder_text)
             line_consumed = True
 
         # 2. Email extraction
@@ -878,15 +1036,21 @@ def extract_fields_from_ocr_lines(lines: List[OCRLine]) -> Dict[str, Any]:
                 if em_clean not in seen_emails:
                     seen_emails.add(em_clean)
                     email_entries.append((em_clean, min(0.99, line_conf)))
+            remainder_text = EMAIL_RE.sub(" ", remainder_text)
+            remainder_text = EMAIL_LABEL_RE.sub(" ", remainder_text)
             line_consumed = True
 
-        # 3. Social media & Website extraction (skip domains belonging to emails)
+        # 3. Social media & Website extraction (skip domains belonging to emails and degree abbreviations)
         text_without_emails = EMAIL_RE.sub(" ", raw_text)
         url_matches = URL_RE.findall(text_without_emails)
         if url_matches:
+            matched_any_url = False
             for um in url_matches:
                 u_clean = _clean_url(um)
                 u_low = u_clean.lower()
+                if DEGREE_TOKEN_RE.match(u_low):
+                    continue
+                matched_any_url = True
                 if "linkedin.com" in u_low:
                     if not fields["linkedin"]:
                         fields["linkedin"] = u_clean
@@ -901,20 +1065,48 @@ def extract_fields_from_ocr_lines(lines: List[OCRLine]) -> Dict[str, Any]:
                         field_confidence["facebook"] = round(min(0.98, line_conf), 3)
                 else:
                     website_candidates.append((u_clean, min(0.97, line_conf)))
-            line_consumed = True
+                remainder_text = remainder_text.replace(um, " ")
+            if matched_any_url:
+                remainder_text = WEB_LABEL_RE.sub(" ", remainder_text)
+                line_consumed = True
+
+        # Handle explicit Instagram handles like "Insta: @brand_name"
+        if not fields["instagram"]:
+            ig_m = INSTA_HANDLE_RE.search(raw_text)
+            if ig_m:
+                handle = ig_m.group(1).strip(".")
+                if handle and not handle.lower().endswith((".com", ".in", ".org", ".net", ".io")):
+                    fields["instagram"] = f"@{handle}"
+                    field_confidence["instagram"] = round(min(0.92, line_conf), 3)
+                    remainder_text = INSTA_HANDLE_RE.sub(" ", remainder_text)
+                    line_consumed = True
 
         # 4. Phone & WhatsApp extraction
         scrubbed_for_phone = GSTIN_RE.sub(" ", text_without_emails)
         scrubbed_for_phone = URL_RE.sub(" ", scrubbed_for_phone)
         is_wa_line = bool(WHATSAPP_HINT_RE.search(raw_text))
+        is_addr_hint = _is_address_line(raw_text)
+        has_phone_hint = bool(PHONE_LABEL_RE.search(raw_text)) or is_wa_line
 
         # Split multiple phones on one line separated by '/', '|', ','
         segments = re.split(r"[/|;,]", scrubbed_for_phone)
+        has_segment_labels = len(segments) > 1 and any(
+            WHATSAPP_HINT_RE.search(s) or PHONE_LABEL_RE.search(s) for s in segments
+        )
         found_phone_on_line = False
         for seg in segments:
-            seg_is_wa = is_wa_line or bool(WHATSAPP_HINT_RE.search(seg))
+            seg_is_wa = (
+                bool(WHATSAPP_HINT_RE.search(seg))
+                if has_segment_labels
+                else (is_wa_line or bool(WHATSAPP_HINT_RE.search(seg)))
+            )
             for pm in PHONE_RE.finditer(seg):
-                norm_p = _normalize_phone(pm.group(0))
+                raw_match = pm.group(0)
+                match_digits = re.sub(r"\D", "", raw_match)
+                # Avoid misreading "Plot 12 380009" (house no + 6-digit pincode) on address lines
+                if is_addr_hint and not has_phone_hint and len(match_digits) < 10:
+                    continue
+                norm_p = _normalize_phone(raw_match)
                 if not norm_p:
                     continue
                 key = _phone_dedupe_key(norm_p)
@@ -927,16 +1119,23 @@ def extract_fields_from_ocr_lines(lines: List[OCRLine]) -> Dict[str, Any]:
                         (p, True if _phone_dedupe_key(p) == key else w, c)
                         for p, w, c in phone_entries
                     ]
+                remainder_text = remainder_text.replace(raw_match, " ")
                 found_phone_on_line = True
         if found_phone_on_line:
+            remainder_text = PHONE_LABEL_RE.sub(" ", remainder_text)
+            remainder_text = WHATSAPP_HINT_RE.sub(" ", remainder_text)
             line_consumed = True
 
-        # Handle combined "Name - Designation" or "Name | Designation"
-        if not line_consumed and re.search(r"\s[-|–—]\s", raw_text):
-            parts = [p.strip() for p in re.split(r"\s[-|–—]\s", raw_text, maxsplit=1)]
-            if len(parts) == 2 and _is_designation_line(parts[1]) and not _is_company_line(parts[0]):
-                sub_line = OCRLine(
-                    text=parts[0],
+        # If phone/email/URL left meaningful text on the same line, inspect the remainder
+        working_line = line
+        working_text = raw_text
+        if line_consumed and idx not in logo_consumed:
+            cleaned_rem = re.sub(r"^[\s|:;/\-–—,&]+|[\s|:;/\-–—,&]+$", "", remainder_text)
+            cleaned_rem = re.sub(r"\s{2,}", " ", cleaned_rem).strip()
+            if len(cleaned_rem) >= 3 and re.search(r"[A-Za-z]{2,}", cleaned_rem):
+                working_text = cleaned_rem
+                working_line = OCRLine(
+                    text=cleaned_rem,
                     confidence=line.confidence,
                     box=line.box,
                     bbox=line.bbox,
@@ -945,6 +1144,23 @@ def extract_fields_from_ocr_lines(lines: List[OCRLine]) -> Dict[str, Any]:
                     x_min=line.x_min,
                     side=line.side,
                     image_id=line.image_id,
+                )
+                line_consumed = False
+
+        # Handle combined "Name - Designation" or "Name | Designation"
+        if not line_consumed and re.search(r"\s[-|–—]\s", working_text):
+            parts = [p.strip() for p in re.split(r"\s[-|–—]\s", working_text, maxsplit=1)]
+            if len(parts) == 2 and _is_designation_line(parts[1]) and not _is_company_line(parts[0]):
+                sub_line = OCRLine(
+                    text=parts[0],
+                    confidence=working_line.confidence,
+                    box=working_line.box,
+                    bbox=working_line.bbox,
+                    height=working_line.height,
+                    y_center=working_line.y_center,
+                    x_min=working_line.x_min,
+                    side=working_line.side,
+                    image_id=working_line.image_id,
                 )
                 n_score = _score_name_candidate(sub_line, median_height, designation_lines)
                 if n_score > 0:
@@ -961,35 +1177,51 @@ def extract_fields_from_ocr_lines(lines: List[OCRLine]) -> Dict[str, Any]:
             continue
 
         # 5. Designation detection
-        if _is_designation_line(raw_text) and len(raw_text) <= 80 and not _is_address_line(raw_text):
+        if _is_designation_line(working_text) and len(working_text) <= 80 and not _is_address_line(working_text):
             designation_candidates.append(
-                CandidateItem(raw_text, min(0.92, line_conf), line.side)
+                CandidateItem(working_text, min(0.92, line_conf), line.side)
             )
             consumed_indices.add(idx)
             continue
 
         # 6. Address detection (check before company/name so address lines with "Road/Complex" aren't confused)
-        if _is_address_line(raw_text):
-            address_lines.append(raw_text)
+        if _is_address_line(working_text):
+            address_lines.append(working_text)
             consumed_indices.add(idx)
             continue
 
         # 7. Company name detection (exclude bullet/service lines ending in comma)
-        comp_score = -1.0 if raw_text.endswith(",") else _score_company_candidate(line, median_height)
+        comp_score = (
+            -1.0
+            if working_text.endswith(",")
+            else _score_company_candidate(working_line, median_height, designation_lines)
+        )
         if comp_score > 0:
             company_candidates.append(
-                CandidateItem(raw_text, min(comp_score, line_conf), line.side)
+                CandidateItem(working_text, min(comp_score, line_conf), line.side)
             )
 
         # 8. Person name candidate scoring
-        name_score = _score_name_candidate(line, median_height, designation_lines)
+        name_text = DEGREE_SUFFIX_RE.sub("", working_text).strip()
+        name_line = working_line if name_text == working_text else OCRLine(
+            text=name_text,
+            confidence=working_line.confidence,
+            box=working_line.box,
+            bbox=working_line.bbox,
+            height=working_line.height,
+            y_center=working_line.y_center,
+            x_min=working_line.x_min,
+            side=working_line.side,
+            image_id=working_line.image_id,
+        )
+        name_score = _score_name_candidate(name_line, median_height, designation_lines)
         if name_score > 0:
             name_candidates.append(
-                CandidateItem(raw_text, min(name_score, line_conf), line.side)
+                CandidateItem(name_text, min(name_score, line_conf), line.side)
             )
 
         if comp_score <= 0 and name_score <= 0:
-            other_lines.append(raw_text)
+            other_lines.append(working_text)
 
     # Assign Phones (WhatsApp -> whatsapp_number; remaining -> mobile_number, alternate_number)
     wa_phones = [(p, c) for p, is_wa, c in phone_entries if is_wa]

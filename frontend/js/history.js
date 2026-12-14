@@ -66,7 +66,7 @@ async function loadHistory() {
         <td>${ocrBadge(h.ocr_status)}</td>
         <td>${h.avg_confidence ? Math.round(h.avg_confidence * 100) + "%" : "-"}</td>
         <td>${h.processing_ms ?? "-"}</td>
-        <td>${h.card_id ? `<a href="/contact-details.html?id=${h.card_id}">#${h.card_id}</a>` : "-"}</td>
+        <td>${h.card_id ? `<a href="/admin/contact-details.html?id=${h.card_id}">#${h.card_id}</a>` : "-"}</td>
         <td>${formatDate(h.created_at)}</td>
         <td><button type="button" class="btn btn-secondary btn-sm hist-detail-btn" data-id="${h.id}">Inspect</button></td>
       </tr>`

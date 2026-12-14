@@ -1,10 +1,10 @@
 """Singleton PaddleOCR 3.8.0 service for visiting card OCR and multi-image aggregation."""
 
 from dataclasses import dataclass, field
+from difflib import SequenceMatcher
 import os
 from pathlib import Path
 import re
-import tempfile
 import threading
 import time
 from typing import Any, Dict, List, Optional
@@ -111,20 +111,39 @@ class OCRService:
             "PADDLE_PDX_DISABLE_MODEL_SOURCE_CHECK",
             settings.PADDLE_PDX_DISABLE_MODEL_SOURCE_CHECK,
         )
-        from paddleocr import PaddleOCR, TextRecognition
+        from paddleocr import PaddleOCR
 
         self._lang = settings.OCR_LANG
         self._infer_lock = threading.Lock()
-        self._ocr = PaddleOCR(
-            lang=self._lang,
-            use_doc_orientation_classify=True,
-            use_doc_unwarping=False,
-            use_textline_orientation=True,
-            text_det_thresh=0.25,
-            text_det_box_thresh=0.4,
-            text_det_unclip_ratio=1.7,
-        )
-        self._text_rec = TextRecognition(model_name="PP-OCRv6_medium_rec")
+        ocr_kwargs: Dict[str, Any] = {
+            "lang": self._lang,
+            "use_doc_orientation_classify": settings.OCR_USE_DOC_ORIENTATION,
+            "use_doc_unwarping": False,
+            "use_textline_orientation": settings.OCR_USE_TEXTLINE_ORIENTATION,
+            "text_det_thresh": 0.25,
+            "text_det_box_thresh": 0.4,
+            "text_det_unclip_ratio": 1.7,
+        }
+        if settings.OCR_VERSION:
+            ocr_kwargs["ocr_version"] = settings.OCR_VERSION
+
+        self._ocr = PaddleOCR(**ocr_kwargs)
+        # Reuse the already-loaded recognition model inside PaddleOCR instead of loading a 2nd copy in RAM
+        self._text_rec_model = self._resolve_internal_text_rec_model()
+
+    def _resolve_internal_text_rec_model(self) -> Any:
+        """Safely locate PaddleOCR's internal text_rec_model to avoid duplicate RAM usage."""
+        pipeline = getattr(self._ocr, "paddlex_pipeline", None)
+        if pipeline is None:
+            return None
+        internal = getattr(pipeline, "_pipeline", pipeline)
+        if hasattr(internal, "text_rec_model"):
+            return getattr(internal, "text_rec_model")
+        executor = getattr(internal, "_executor", None)
+        pipelines = getattr(executor, "pipelines", None) if executor else None
+        if pipelines:
+            return getattr(pipelines[0], "text_rec_model", None)
+        return None
 
     @classmethod
     def get_instance(cls) -> "OCRService":
@@ -144,7 +163,7 @@ class OCRService:
         self, image_path: Path, lines: List[OCRLine]
     ) -> None:
         """Re-recognize oversized logo bands when stylized letters (e.g. swooshes) split det boxes."""
-        if len(lines) < 2:
+        if len(lines) < 2 or self._text_rec_model is None:
             return
 
         heights = sorted(max(1.0, l.height) for l in lines)
@@ -174,7 +193,7 @@ class OCRService:
                     oy1 >= ly2 - line.height * 0.25
                     and oy1 <= ly2 + line.height * 1.25
                     and ox1 >= lx1 - 40
-                    and ox2 <= lx2 + line.height * 2.8
+                    and ox2 <= lx2 + line.height * 3.2
                 ):
                     if ox2 > sub_max_x:
                         sub_max_x = ox2
@@ -205,36 +224,31 @@ class OCRService:
                 continue
 
             crop = img[y1_i:y2_i, x1_i:x2_i]
-            tmp_path: Optional[str] = None
-            try:
-                with tempfile.NamedTemporaryFile(suffix=".jpg", delete=False) as tf:
-                    tmp_path = tf.name
-                cv2.imwrite(tmp_path, crop)
-                with self._infer_lock:
-                    rec_out = self._text_rec.predict(tmp_path)
-                if not rec_out:
-                    continue
-                cand_text = (rec_out[0].get("rec_text") or "").strip()
-                cand_score = float(rec_out[0].get("rec_score") or 0.0)
-                cand_clean = re.sub(r"[^A-Za-z0-9]", "", cand_text)
+            with self._infer_lock:
+                rec_out = list(self._text_rec_model.predict(crop))
+            if not rec_out:
+                continue
+            cand_text = (rec_out[0].get("rec_text") or "").strip()
+            cand_score = float(rec_out[0].get("rec_score") or 0.0)
+            cand_clean = re.sub(r"[^A-Za-z0-9]", "", cand_text)
 
-                if (
-                    cand_score >= 0.80
-                    and len(cand_clean) > len(clean_orig)
-                    and clean_orig.lower() in cand_clean.lower()
-                ):
-                    line.text = cand_text
-                    line.confidence = max(line.confidence, cand_score)
-                    line.bbox = [float(x1_i), float(y1_i), float(x2_i), float(y2_i)]
-                    line.box = [
-                        [float(x1_i), float(y1_i)],
-                        [float(x2_i), float(y1_i)],
-                        [float(x2_i), float(y2_i)],
-                        [float(x1_i), float(y2_i)],
-                    ]
-            finally:
-                if tmp_path:
-                    Path(tmp_path).unlink(missing_ok=True)
+            sim = SequenceMatcher(None, clean_orig.lower(), cand_clean.lower()).ratio()
+            is_related = clean_orig.lower() in cand_clean.lower() or sim >= 0.65
+            if (
+                cand_score >= 0.80
+                and len(cand_clean) >= len(clean_orig)
+                and cand_clean.lower() != clean_orig.lower()
+                and is_related
+            ):
+                line.text = cand_text
+                line.confidence = max(line.confidence, cand_score)
+                line.bbox = [float(x1_i), float(y1_i), float(x2_i), float(y2_i)]
+                line.box = [
+                    [float(x1_i), float(y1_i)],
+                    [float(x2_i), float(y1_i)],
+                    [float(x2_i), float(y2_i)],
+                    [float(x1_i), float(y2_i)],
+                ]
 
     def _run_predict_raw(self, image_path: Path) -> List[OCRLine]:
         """Run PaddleOCR 3.8.0 `.predict()` on one image file."""
@@ -300,8 +314,20 @@ class OCRService:
 
         try:
             lines = self._run_predict_raw(target)
-            if not lines and target != original_path and original_path.exists():
-                lines = self._run_predict_raw(original_path)
+            avg_proc_conf = (
+                sum(l.confidence for l in lines) / len(lines) if lines else 0.0
+            )
+            # If processed image produced empty, sparse, or low-confidence text, compare against original
+            if (
+                target != original_path
+                and original_path.exists()
+                and (not lines or len(lines) < 3 or avg_proc_conf < 0.78)
+            ):
+                orig_lines = self._run_predict_raw(original_path)
+                proc_score = sum(len(l.text) * l.confidence for l in lines)
+                orig_score = sum(len(l.text) * l.confidence for l in orig_lines)
+                if orig_score > proc_score * 1.05:
+                    lines = orig_lines
 
             for line in lines:
                 line.side = side

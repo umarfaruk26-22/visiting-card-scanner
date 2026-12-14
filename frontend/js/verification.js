@@ -91,24 +91,36 @@ function populateForm(data) {
   }`;
 
   const debugEl = document.getElementById("per-image-debug");
+  const imgErrors = [];
   debugEl.innerHTML = (data.image_ocr_details || [])
-    .map(
-      (d) =>
-        `• [${escapeHtml(d.side)}] ${d.line_count} lines | Avg confidence: ${Math.round(
-          (d.avg_confidence || 0) * 100
-        )}% | ${d.processing_ms}ms`
-    )
+    .map((d) => {
+      if (d.error) imgErrors.push(`[${d.side}] ${d.error}`);
+      return `• [${escapeHtml(d.side)}] ${d.line_count} lines | Avg confidence: ${Math.round(
+        (d.avg_confidence || 0) * 100
+      )}% | ${d.processing_ms}ms${d.error ? ` — <span style="color:var(--danger);">${escapeHtml(d.error)}</span>` : ""}`;
+    })
     .join("<br/>");
 
   // Warnings
   const warnBox = document.getElementById("verify-warnings");
-  if (data.quality_warnings?.length) {
-    warnBox.innerHTML = `<div class="alert alert-warning"><strong>Image Quality Warning:</strong><br/>${data.quality_warnings
-      .map((w) => `• [${escapeHtml(w.side)}] ${escapeHtml(w.message)}`)
-      .join("<br/>")}</div>`;
-  } else {
-    warnBox.innerHTML = "";
+  const warnBlocks = [];
+  if (data.ocr_status === "failed" || imgErrors.length) {
+    warnBlocks.push(
+      `<div class="alert alert-danger"><strong>OCR Issue:</strong><br/>${
+        imgErrors.length
+          ? imgErrors.map(escapeHtml).join("<br/>")
+          : "No readable text detected. Try cropping tightly or retaking in brighter light."
+      }</div>`
+    );
   }
+  if (data.quality_warnings?.length) {
+    warnBlocks.push(
+      `<div class="alert alert-warning"><strong>Image Quality Warning:</strong><br/>${data.quality_warnings
+        .map((w) => `• [${escapeHtml(w.side)}] ${escapeHtml(w.message)}`)
+        .join("<br/>")}</div>`
+    );
+  }
+  warnBox.innerHTML = warnBlocks.join("");
 
   // Conflicts
   const conflictBox = document.getElementById("verify-conflicts");

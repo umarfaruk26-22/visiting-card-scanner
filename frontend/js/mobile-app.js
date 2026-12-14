@@ -76,18 +76,34 @@ async function scanFetch(url, options = {}) {
     headers.set("Content-Type", "application/json");
   }
   const resp = await fetch(url, { ...options, headers, credentials: "include" });
-  const data = await resp.json();
+  const contentType = resp.headers.get("content-type") || "";
+  if (contentType.includes("application/json")) {
+    const data = await resp.json();
+    if (!resp.ok) {
+      const err = new Error(
+        typeof data.detail === "string"
+          ? data.detail
+          : data.detail?.message || data.error || data.message || `Error (${resp.status})`
+      );
+      err.status = resp.status;
+      err.data = data;
+      throw err;
+    }
+    return data;
+  }
+
+  const text = await resp.text();
   if (!resp.ok) {
+    const cleanText = text.replace(/<[^>]+>/g, " ").replace(/\s+/g, " ").trim();
     const err = new Error(
-      typeof data.detail === "string"
-        ? data.detail
-        : data.detail?.message || data.message || `Error (${resp.status})`
+      resp.status === 502 || resp.status === 504
+        ? "Server is starting or timed out. Please try again in a few seconds."
+        : cleanText.slice(0, 180) || `Request failed (${resp.status})`
     );
     err.status = resp.status;
-    err.data = data;
     throw err;
   }
-  return data;
+  return text;
 }
 
 function setStep(step) {
@@ -427,14 +443,31 @@ function populateVerify(data) {
   }
 
   document.getElementById("raw-ocr-text").textContent = data.raw_ocr_text || "(No text detected)";
+  const imgErrors = [];
   document.getElementById("per-image-debug").innerHTML = (data.image_ocr_details || [])
-    .map((d) => `• [${escapeHtml(d.side)}] ${d.line_count} lines (${Math.round((d.avg_confidence || 0) * 100)}%)`)
+    .map((d) => {
+      if (d.error) imgErrors.push(`[${d.side}] ${d.error}`);
+      return `• [${escapeHtml(d.side)}] ${d.line_count} lines (${Math.round((d.avg_confidence || 0) * 100)}%)${d.error ? ` — <span style="color:var(--danger);">${escapeHtml(d.error)}</span>` : ""}`;
+    })
     .join("<br/>");
 
   const warnBox = document.getElementById("verify-warnings");
-  warnBox.innerHTML = data.quality_warnings?.length
-    ? `<div class="alert alert-warning"><strong>Image Quality Warning:</strong><br/>${data.quality_warnings.map((w) => `• ${escapeHtml(w.message)}`).join("<br/>")}</div>`
-    : "";
+  const warnBlocks = [];
+  if (data.ocr_status === "failed" || imgErrors.length) {
+    warnBlocks.push(
+      `<div class="alert alert-danger"><strong>OCR Issue:</strong><br/>${
+        imgErrors.length
+          ? imgErrors.map(escapeHtml).join("<br/>")
+          : "No readable text detected. Try cropping tightly around the card or retaking in bright light."
+      }</div>`
+    );
+  }
+  if (data.quality_warnings?.length) {
+    warnBlocks.push(
+      `<div class="alert alert-warning"><strong>Image Quality Warning:</strong><br/>${data.quality_warnings.map((w) => `• ${escapeHtml(w.message)}`).join("<br/>")}</div>`
+    );
+  }
+  warnBox.innerHTML = warnBlocks.join("");
 
   const cBox = document.getElementById("verify-conflicts");
   const cEntries = Object.entries(data.conflicts || {});
