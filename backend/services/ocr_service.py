@@ -70,6 +70,36 @@ def _normalize_line_for_dedupe(text: str) -> str:
     return re.sub(r"\s+", " ", text.strip().lower())
 
 
+def _dedupe_overlapping_lines(lines: List[OCRLine]) -> List[OCRLine]:
+    """Drop partial duplicate detections fully overlapping a larger enclosing text box."""
+    if len(lines) < 2:
+        return lines
+
+    keep = [True] * len(lines)
+    for i, a in enumerate(lines):
+        if not keep[i]:
+            continue
+        ax1, ay1, ax2, ay2 = a.bbox
+        a_w = max(1.0, ax2 - ax1)
+        a_h = max(1.0, ay2 - ay1)
+        a_norm = _normalize_line_for_dedupe(a.text)
+        for j, b in enumerate(lines):
+            if i == j or not keep[j]:
+                continue
+            bx1, by1, bx2, by2 = b.bbox
+            b_w = max(1.0, bx2 - bx1)
+            b_h = max(1.0, by2 - by1)
+            b_norm = _normalize_line_for_dedupe(b.text)
+            if not b_norm or len(b_norm) >= len(a_norm):
+                continue
+            inter_w = max(0.0, min(ax2, bx2) - max(ax1, bx1))
+            inter_h = max(0.0, min(ay2, by2) - max(ay1, by1))
+            if (inter_w / b_w) >= 0.70 and (inter_h / b_h) >= 0.55 and b_norm in a_norm.split():
+                keep[j] = False
+
+    return [l for idx, l in enumerate(lines) if keep[idx]]
+
+
 def _sort_lines_reading_order(lines: List[OCRLine]) -> List[OCRLine]:
     """Sort OCR lines top-to-bottom, grouping horizontal neighbors into reading rows."""
     if not lines:
@@ -299,6 +329,7 @@ class OCRService:
             )
 
         self._recover_stylized_logo_text(image_path, parsed)
+        parsed = _dedupe_overlapping_lines(parsed)
         return _sort_lines_reading_order(parsed)
 
     def recognize_image(

@@ -141,3 +141,91 @@ def test_mixed_lines_per_segment_whatsapp_degree_filter_and_city_address():
     assert f["city"] == "Ahmedabad"
     assert "305, Titanium City Centre" in (f["address"] or "")
     assert "Satellite, Ahmedabad" in (f["address"] or "")
+
+
+def test_prime_air_logo_slogan_guard_and_spatial_address_continuation():
+    def box_mk(text, bbox, conf=0.99, side="front", img_id=1):
+        x1, y1, x2, y2 = bbox
+        return OCRLine(
+            text=text,
+            confidence=conf,
+            box=[[x1, y1], [x2, y1], [x2, y2], [x1, y2]],
+            bbox=[float(x1), float(y1), float(x2), float(y2)],
+            height=float(y2 - y1),
+            y_center=(y1 + y2) / 2.0,
+            x_min=float(x1),
+            side=side,
+            image_id=img_id,
+        )
+
+    lines = [
+        box_mk("Thandi Hawa,", [550, 136, 796, 192]),
+        box_mk("Behtareen Service!", [522, 185, 821, 231]),
+        box_mk("PRIME AIR", [151, 295, 680, 372]),
+        box_mk("AC SERVICE", [249, 369, 604, 407]),
+        box_mk("ANIQ KADIWALA", [826, 355, 1162, 409]),
+        box_mk("REPAIR", [163, 433, 242, 464]),
+        box_mk("GAS REFILLING", [274, 433, 424, 462]),
+        box_mk("CLEANING & MAINTENANCE", [452, 434, 702, 460]),
+        box_mk("9727056592", [827, 415, 1163, 476]),
+        box_mk("Opp.haji saki masjid", [893, 512, 1137, 549]),
+        box_mk("bawahir hall char vaat,", [892, 539, 1159, 574]),
+        box_mk("RELIABLE SERVICE", [301, 604, 458, 632]),
+        box_mk("Dariyapur,", [960, 570, 1091, 600]),
+        box_mk("Ahmedabad, Gujarat 380001", [876, 589, 1182, 632]),
+    ]
+    res = extract_fields_from_ocr_lines(lines)
+    f = res["fields"]
+    assert f["company_name"] == "PRIME AIR AC SERVICE"
+    assert f["full_name"] == "ANIQ KADIWALA"
+    assert f["mobile_number"] == "9727056592"
+    assert f["city"] == "Ahmedabad"
+    assert f["state"] == "Gujarat"
+    assert f["pincode"] == "380001"
+    assert "Opp.haji saki masjid" in (f["address"] or "")
+    assert "bawahir hall char vaat" in (f["address"] or "")
+    assert "Dariyapur" in (f["address"] or "")
+    assert res["conflicts"].get("company_name") is None
+
+
+def test_adinath_plastic_catalog_filter_opp_dot_and_delhi_darwaja_state():
+    def box_mk(text, bbox, side="front", img_id=1):
+        x1, y1, x2, y2 = bbox
+        return OCRLine(
+            text=text,
+            confidence=0.99,
+            box=[[x1, y1], [x2, y1], [x2, y2], [x1, y2]],
+            bbox=[float(x1), float(y1), float(x2), float(y2)],
+            height=float(y2 - y1),
+            y_center=(y1 + y2) / 2.0,
+            x_min=float(x1),
+            side=side,
+            image_id=img_id,
+        )
+
+    lines = [
+        box_mk("Hardik Shah", [214, 477, 429, 532], "front", 1),
+        box_mk("Maulik Shah", [627, 484, 817, 531], "front", 1),
+        box_mk("9723440532", [179, 540, 438, 589], "front", 1),
+        box_mk("9998466680", [588, 538, 820, 584], "front", 1),
+        box_mk("Adinath Plastic", [153, 701, 810, 825], "front", 1),
+        box_mk("Quality, Service & Satisfaction", [208, 890, 790, 929], "front", 1),
+        box_mk("D-1, G.F, Lilamani Trade Center,", [257, 957, 739, 1001], "front", 1),
+        box_mk("Opp. Sarkari Litho Press,", [256, 1005, 640, 1053], "front", 1),
+        box_mk("Delhi Darwaja, Ahmedabad-380004.", [257, 1052, 815, 1098], "front", 1),
+        box_mk("Our Products", [311, 223, 680, 299], "back", 2),
+        box_mk("Plastic Bags", [327, 302, 593, 356], "back", 2),
+        box_mk("Nonwoven Bags", [327, 351, 659, 404], "back", 2),
+        box_mk("Paper Bags", [326, 447, 572, 501], "back", 2),
+        box_mk("Box Bag", [325, 493, 502, 549], "back", 2),
+        box_mk("adinathplastic@gmail.com", [276, 788, 767, 846], "back", 2),
+    ]
+    res = extract_fields_from_ocr_lines(lines)
+    f = res["fields"]
+    assert f["company_name"] == "Adinath Plastic"
+    assert f["full_name"] == "Hardik Shah"
+    assert f["city"] == "Ahmedabad"
+    assert f["state"] == "Gujarat"
+    assert f["pincode"] == "380004"
+    assert "Opp. Sarkari Litho Press" in (f["address"] or "")
+    assert res["conflicts"].get("full_name") == ["Hardik Shah", "Maulik Shah"]

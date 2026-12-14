@@ -32,6 +32,8 @@
 
 html, body {
   min-height: 100%;
+  max-width: 100%;
+  overflow-x: clip;
   background: var(--bg-page);
   color: var(--text-primary);
   font-family: -apple-system, BlinkMacSystemFont, "SF Pro Text", "Segoe UI", Roboto, Inter, Arial, sans-serif;
@@ -560,6 +562,22 @@ textarea.form-control {
   font-size: 13.5px;
   border: 1px solid transparent;
   margin-bottom: 14px;
+  max-width: 100%;
+  min-width: 0;
+  overflow-wrap: anywhere;
+  word-break: break-word;
+}
+
+.alert .btn,
+.c-pick,
+.conflict-pick {
+  white-space: normal;
+  overflow-wrap: anywhere;
+  word-break: break-word;
+  text-align: left;
+  max-width: 100%;
+  height: auto;
+  line-height: 1.35;
 }
 
 .alert-warning {

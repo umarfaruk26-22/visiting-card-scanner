@@ -16,12 +16,14 @@
       min-height: 100dvh;
     }
     .mobile-app-shell {
+      width: 100%;
       max-width: 500px;
       margin: 0 auto;
       min-height: 100dvh;
       background: var(--bg-page);
       display: flex;
       flex-direction: column;
+      overflow-x: clip;
       box-shadow: 0 0 40px rgba(15, 23, 42, 0.08);
     }
     @media (max-width: 540px) {
@@ -67,6 +69,7 @@
     }
     .app-main {
       flex: 1;
+      min-width: 0;
       padding: 12px 14px 92px;
       display: flex;
       flex-direction: column;

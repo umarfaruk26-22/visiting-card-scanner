@@ -472,9 +472,16 @@ function populateVerify(data) {
   const cBox = document.getElementById("verify-conflicts");
   const cEntries = Object.entries(data.conflicts || {});
   if (cEntries.length) {
-    cBox.innerHTML = `<div class="alert alert-warning"><strong>Multiple Options Detected (tap to use):</strong><div style="margin-top:6px;display:flex;flex-wrap:wrap;gap:6px;">${cEntries
-      .flatMap(([f, opts]) =>
-        opts.map((o) => `<button type="button" class="btn btn-secondary btn-sm c-pick" data-f="${escapeHtml(f)}" data-v="${escapeHtml(o)}">${escapeHtml(o)}</button>`)
+    const fieldLabel = (k) => k.replace(/_/g, " ").replace(/\b\w/g, (m) => m.toUpperCase());
+    cBox.innerHTML = `<div class="alert alert-warning"><strong>Multiple Options Detected (tap to use):</strong><div style="margin-top:8px;display:flex;flex-direction:column;gap:8px;">${cEntries
+      .map(
+        ([f, opts]) => `
+        <div>
+          <div style="font-size:12px;font-weight:700;margin-bottom:4px;">${escapeHtml(fieldLabel(f))}:</div>
+          <div style="display:flex;flex-wrap:wrap;gap:6px;">
+            ${opts.map((o) => `<button type="button" class="btn btn-secondary btn-sm c-pick" data-f="${escapeHtml(f)}" data-v="${escapeHtml(o)}">${escapeHtml(o)}</button>`).join("")}
+          </div>
+        </div>`
       )
       .join("")}</div></div>`;
     cBox.querySelectorAll(".c-pick").forEach((b) =>

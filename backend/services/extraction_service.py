@@ -80,6 +80,26 @@ DESIGNATION_KEYWORDS: Tuple[str, ...] = (
     "freelancer",
     "designer",
     "developer",
+    "technician",
+    "ac technician",
+    "mechanic",
+    "electrician",
+    "plumber",
+    "contractor",
+    "interior designer",
+    "graphic designer",
+    "web developer",
+    "photographer",
+    "videographer",
+    "manufacturer",
+    "wholesaler",
+    "exporter",
+    "importer",
+    "stockist",
+    "tax consultant",
+    "gst consultant",
+    "trainer",
+    "coach",
 )
 
 COMPANY_SUFFIXES: Tuple[str, ...] = (
@@ -170,7 +190,9 @@ COMPANY_SUFFIXES: Tuple[str, ...] = (
     "foods",
     "steels",
     "metals",
+    "plastic",
     "plastics",
+    "polymers",
     "chemicals",
     "garments",
     "& co.",
@@ -250,6 +272,45 @@ NON_PERSON_KEYWORDS: Tuple[str, ...] = (
     "business card",
     "contact us",
     "scan me",
+    "bag",
+    "bags",
+    "box",
+    "boxes",
+    "plastic",
+    "paper",
+    "jute",
+    "nonwoven",
+    "laminated",
+    "stiching",
+    "stitching",
+    "courier",
+    "sticker",
+    "stickers",
+    "potli",
+    "carry",
+    "range",
+    "largest",
+    "refilling",
+    "cleaning",
+    "maintenance",
+    "gas",
+    "air",
+    "cooling",
+    "hawa",
+    "thandi",
+    "behtareen",
+    "reasonable",
+    "charges",
+    "satisfaction",
+    "reliable",
+    "experienced",
+    "fast",
+    "technician",
+    "technicians",
+    "service",
+    "services",
+    "item",
+    "items",
 )
 
 ADDRESS_KEYWORDS: Tuple[str, ...] = (
@@ -292,7 +353,9 @@ ADDRESS_KEYWORDS: Tuple[str, ...] = (
     "bazar",
     "market",
     "near",
+    "nr.",
     "opp.",
+    "opp",
     "opposite",
     "behind",
     "beside",
@@ -334,6 +397,15 @@ ADDRESS_KEYWORDS: Tuple[str, ...] = (
     "cross road",
     "ring road",
     "bypass",
+    "char rasta",
+    "char vaat",
+    "gate",
+    "darwaja",
+    "masjid",
+    "mandir",
+    "temple",
+    "church",
+    "station",
 )
 
 INDIAN_STATES: Dict[str, str] = {
@@ -485,7 +557,16 @@ SLOGAN_WORDS = {
     "believe", "trust", "trusted", "reliable", "affordable", "leading", "premier",
     "complete", "ultimate", "perfect", "craftsmanship", "perfection", "satisfaction",
     "commitment", "integrity", "vision", "mission", "meets", "beyond", "guaranteed",
+    "quality", "behtareen", "reasonable", "experienced", "thandi", "hawa", "largest",
 }
+CATALOG_HEADER_RE = re.compile(
+    r"^(?:our\s+)?(?:products|services|specialties|specialists\s+in|deals\s+in|we\s+deal\s+in|range\s+of)\b",
+    re.IGNORECASE,
+)
+LANDMARK_STATE_SCRUB_RE = re.compile(
+    r"\b(?:delhi\s+darwaja|delhi\s+gate|agra\s+road|mumbai\s+road|mumbai\s+highway|pune\s+road|jaipur\s+road)\b",
+    re.IGNORECASE,
+)
 
 
 # ---------------- Regex Patterns ----------------
@@ -597,14 +678,14 @@ def _is_company_line(text: str) -> bool:
 
 
 def _is_address_line(text: str) -> bool:
-    low = text.lower()
+    low = f" {text.lower().strip()} "
     if PINCODE_RE.search(text):
         return True
-    if any(re.search(rf"\b{re.escape(kw)}\b", low) for kw in ADDRESS_KEYWORDS):
+    if any(re.search(rf"(?<![a-z]){re.escape(kw)}(?![a-z])", low) for kw in ADDRESS_KEYWORDS):
         return True
-    if any(re.search(rf"\b{re.escape(st)}\b", low) for st in INDIAN_STATES):
+    if any(re.search(rf"(?<![a-z]){re.escape(st)}(?![a-z])", low) for st in INDIAN_STATES):
         return True
-    if any(re.search(rf"\b{re.escape(ct)}\b", low) for ct in MAJOR_CITIES):
+    if any(re.search(rf"(?<![a-z]){re.escape(ct)}(?![a-z])", low) for ct in MAJOR_CITIES):
         return True
     # Multiple comma-separated address segments with digits
     if text.count(",") >= 2 and re.search(r"\d", text):
@@ -623,6 +704,7 @@ def _extract_location_from_text(
 
     joined = " \n ".join(lines_text)
     low_joined = joined.lower()
+    low_for_state = LANDMARK_STATE_SCRUB_RE.sub(" ", low_joined)
 
     # Check explicit PIN code (avoid picking numbers from phone lines unless labeled)
     for line in lines_text:
@@ -655,7 +737,7 @@ def _extract_location_from_text(
             break
 
     for st_key, st_val in sorted(INDIAN_STATES.items(), key=lambda kv: -len(kv[0])):
-        if re.search(rf"\b{re.escape(st_key)}\b", low_joined):
+        if re.search(rf"\b{re.escape(st_key)}\b", low_for_state):
             state = st_val
             if not country:
                 country = "India"
@@ -785,6 +867,41 @@ def _score_name_candidate(
     return min(0.98, score)
 
 
+def _detect_catalog_item_indices(lines: List[OCRLine]) -> set[int]:
+    """Identify bullet/catalog items stacked below headings like 'Our Products' or 'Services'."""
+    catalog: set[int] = set()
+    for idx, hdr in enumerate(lines):
+        htext = hdr.text.strip()
+        if not CATALOG_HEADER_RE.search(htext):
+            continue
+        catalog.add(idx)
+        hx1, hy1, hx2, hy2 = hdr.bbox
+        for j, other in enumerate(lines):
+            if j == idx or other.image_id != hdr.image_id:
+                continue
+            otext = other.text.strip()
+            if not otext or other.y_center <= hdr.y_center:
+                continue
+            if (
+                EMAIL_RE.search(otext)
+                or URL_RE.search(otext)
+                or GSTIN_RE.search(otext)
+                or _normalize_phone(otext)
+                or _is_address_line(otext)
+                or _is_designation_line(otext)
+            ):
+                continue
+            ox1, oy1, ox2, oy2 = other.bbox
+            if (
+                ox1 >= hx1 - 80
+                and ox1 <= hx2 + 120
+                and len(otext.split()) <= 5
+                and other.height <= max(hdr.height * 1.15, 75.0)
+            ):
+                catalog.add(j)
+    return catalog
+
+
 def _extract_logo_company_headers(
     lines: List[OCRLine], median_height: float
 ) -> Tuple[List[CandidateItem], set[int]]:
@@ -814,8 +931,9 @@ def _extract_logo_company_headers(
             otext = other.text.strip()
             if (
                 not otext
-                or len(otext) > 35
+                or len(otext) > 28
                 or otext.endswith(",")
+                or "!" in otext
                 or EMAIL_RE.search(otext)
                 or URL_RE.search(otext)
                 or _normalize_phone(otext)
@@ -824,15 +942,34 @@ def _extract_logo_company_headers(
                 continue
             if re.search(r"\bsince\s+\d{4}\b", otext.lower()):
                 continue
+            low_sub_words = [w.lower().strip(".,;:") for w in otext.split()]
+            if any(w in SLOGAN_WORDS for w in low_sub_words):
+                continue
+            if otext.lower() in text.lower().split():
+                continue
 
             ox1, oy1, ox2, oy2 = other.bbox
             oy_center = (oy1 + oy2) / 2.0
             ly_center = (ly1 + ly2) / 2.0
+            # Skip multi-item horizontal tag rows under the logo (3+ separate small boxes on the same row)
+            max_logo_x2 = max(lx2 + line.height * 2.5, lx1 + line.height * 5.5)
+            same_row_count = sum(
+                1
+                for k, peer in enumerate(lines)
+                if peer.image_id == line.image_id
+                and peer.bbox[0] >= lx1 - 40
+                and peer.bbox[2] <= max_logo_x2
+                and abs(((peer.bbox[1] + peer.bbox[3]) / 2.0) - oy_center) <= max(14.0, other.height * 0.6)
+                and peer.height <= line.height * 0.65
+            )
+            if same_row_count >= 3:
+                continue
+
             if (
                 oy_center > ly_center + line.height * 0.22
-                and oy1 <= ly2 + line.height * 1.35
+                and oy1 <= ly2 + line.height * 0.48
                 and ox1 >= lx1 - 40
-                and ox2 <= max(lx2 + line.height * 2.5, lx1 + line.height * 5.5)
+                and ox2 <= max_logo_x2
                 and other.height <= line.height * 0.65
                 and not (otext.startswith(('"', "'", "\u201c")) and len(otext.split()) >= 3)
             ):
@@ -906,25 +1043,32 @@ def _score_company_candidate(
         return -1.0
     if text.startswith(('"', "'", "\u201c", "\u2018")) or text.endswith(('"', "'", "\u201d", "\u2019")):
         return -1.0
-    if text.endswith(",") or text.endswith(";"):
+    if text.endswith((",", ";", "!", "?")):
         return -1.0
     if EMAIL_RE.search(text) or URL_RE.search(text):
         return -1.0
     if _normalize_phone(text) and not _is_company_line(text):
         return -1.0
 
+    has_legal_suffix = any(
+        re.search(rf"(?<![a-z]){re.escape(s)}(?![a-z])", f" {text.lower()} ")
+        for s in ("pvt", "ltd", "limited", "llp", "inc", "corp", "enterprises", "industries", "technologies")
+    )
+    low_words = [w.lower().strip(".,;:!") for w in text.split()]
+    if not has_legal_suffix and any(w in SLOGAN_WORDS for w in low_words):
+        return -1.0
+
     # Small/body-sized bullet lines describing products/services (e.g. "Home Security Solution",
     # "All Type Laser Printer Solution") should not masquerade as company headers
     is_prominent = median_height > 0 and line.height >= median_height * 1.25
-    if _contains_non_person_keyword(text) and not is_prominent:
-        if not any(
-            s in text.lower()
-            for s in ("pvt", "ltd", "limited", "llp", "inc", "corp", "enterprises", "industries", "technologies")
-        ):
-            return -1.0
+    if _contains_non_person_keyword(text) and not is_prominent and not has_legal_suffix:
+        return -1.0
 
     has_company_kw = _is_company_line(text)
     words = text.split()
+    # Long multi-item service taglines (6+ words without legal suffix) are descriptions, not company names
+    if not has_legal_suffix and len(words) >= 6:
+        return -1.0
     # An ALL-CAPS person name sitting directly next to a designation (e.g. "RIDVAN SURATI" / "Proprietor")
     # must not be misclassified as the company name unless it has an explicit company keyword.
     if (
@@ -942,6 +1086,16 @@ def _score_company_candidate(
         first = words[0].lower()
         if first not in NAME_PREFIXES:
             score += 0.52
+    elif (
+        line.side == "front"
+        and median_height > 0
+        and line.height >= max(45.0, median_height * 1.65)
+        and 1 <= len(words) <= 4
+        and not re.search(r"\d", text)
+        and not _has_nearby_designation(line, designation_lines, max_dist_mult=2.2)
+    ):
+        # Oversized prominent front-card brand/logo header (even in Title Case)
+        score += 0.62
 
     if score <= 0.0:
         return -1.0
@@ -990,8 +1144,9 @@ def extract_fields_from_ocr_lines(lines: List[OCRLine]) -> Dict[str, Any]:
     heights = sorted(max(1.0, l.height) for l in lines)
     median_height = heights[len(heights) // 2]
 
-    # Identify logo+subtitle combined company headers and designation lines first
+    # Identify logo+subtitle combined company headers, catalog items, and designation lines first
     logo_company_candidates, logo_consumed = _extract_logo_company_headers(lines, median_height)
+    catalog_indices = _detect_catalog_item_indices(lines)
     designation_lines = [
         l for l in lines if _is_designation_line(l.text.strip()) and not _is_address_line(l.text.strip())
     ]
@@ -1005,7 +1160,8 @@ def extract_fields_from_ocr_lines(lines: List[OCRLine]) -> Dict[str, Any]:
     name_candidates: List[CandidateItem] = []
     company_candidates: List[CandidateItem] = list(logo_company_candidates)
     designation_candidates: List[CandidateItem] = []
-    address_lines: List[str] = []
+    address_entries: List[Tuple[int, OCRLine, str]] = []
+    other_entries: List[Tuple[int, OCRLine, str]] = []
     other_lines: List[str] = []
 
     consumed_indices: set[int] = set(logo_consumed)
@@ -1186,8 +1342,13 @@ def extract_fields_from_ocr_lines(lines: List[OCRLine]) -> Dict[str, Any]:
 
         # 6. Address detection (check before company/name so address lines with "Road/Complex" aren't confused)
         if _is_address_line(working_text):
-            address_lines.append(working_text)
+            address_entries.append((idx, working_line, working_text))
             consumed_indices.add(idx)
+            continue
+
+        # Skip catalog/product list items from company/name scoring
+        if idx in catalog_indices:
+            other_lines.append(working_text)
             continue
 
         # 7. Company name detection (exclude bullet/service lines ending in comma)
@@ -1221,7 +1382,57 @@ def extract_fields_from_ocr_lines(lines: List[OCRLine]) -> Dict[str, Any]:
             )
 
         if comp_score <= 0 and name_score <= 0:
+            other_entries.append((idx, working_line, working_text))
             other_lines.append(working_text)
+
+    # Spatial address-block continuation: capture middle/continuation lines (e.g. "bawahir hall char vaat,", "Dariyapur,")
+    if address_entries and other_entries:
+        picked_lower = {
+            c.value.lower()
+            for c in (name_candidates + company_candidates + designation_candidates)
+        }
+        promoted_texts: set[str] = set()
+        for idx_o, ol, otext in other_entries:
+            if idx_o in catalog_indices or otext.lower() in picked_lower:
+                continue
+            if (
+                "!" in otext
+                or otext.startswith(('"', "'", "\u201c"))
+                or re.search(r"\bsince\s+\d{4}\b", otext.lower())
+                or not re.search(r"[A-Za-z]{3,}", otext)
+            ):
+                continue
+            low_w = [w.lower().strip(".,;:") for w in otext.split()]
+            if any(w in SLOGAN_WORDS for w in low_w):
+                continue
+
+            same_img_addrs = [al for _, al, _ in address_entries if al.image_id == ol.image_id]
+            if not same_img_addrs:
+                continue
+            aligned_addrs = [
+                al
+                for al in same_img_addrs
+                if abs(ol.x_min - al.x_min) <= 130.0
+                or (min(ol.bbox[2], al.bbox[2]) - max(ol.bbox[0], al.bbox[0])) > 30.0
+            ]
+            if not aligned_addrs:
+                continue
+            min_y = min(al.y_center for al in aligned_addrs)
+            max_y = max(al.y_center for al in aligned_addrs)
+            sandwiched = min_y <= ol.y_center <= max_y
+            adjacent = any(
+                abs(ol.y_center - al.y_center) <= max(45.0, al.height * 1.65)
+                for al in aligned_addrs
+            )
+            if sandwiched or (adjacent and (otext.endswith(",") or abs(ol.x_min - aligned_addrs[0].x_min) <= 90.0)):
+                address_entries.append((idx_o, ol, otext))
+                promoted_texts.add(otext)
+
+        if promoted_texts:
+            address_entries.sort(key=lambda item: item[0])
+            other_lines = [t for t in other_lines if t not in promoted_texts]
+
+    address_lines = [txt for _, _, txt in address_entries]
 
     # Assign Phones (WhatsApp -> whatsapp_number; remaining -> mobile_number, alternate_number)
     wa_phones = [(p, c) for p, is_wa, c in phone_entries if is_wa]

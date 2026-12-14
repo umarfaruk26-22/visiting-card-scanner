@@ -1,4 +1,4 @@
-const CACHE_NAME = "cardscanner-app-v2";
+const CACHE_NAME = "cardscanner-app-v3";
 const SHELL_URLS = [
   "/",
   "/index.html",
