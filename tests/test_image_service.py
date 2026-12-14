@@ -86,3 +86,26 @@ def test_auto_crop_card_on_desk_without_clipping_inner_card(tmp_path: Path):
     warped_full, corrected_full = _detect_and_warp_card(card_bgr)
     assert corrected_full is False
     assert warped_full.shape[:2] == card_bgr.shape[:2]
+
+    # Textured noisy desk with smaller (~20% area) card must also auto-crop cleanly
+    rng = np.random.default_rng(42)
+    noisy_desk = np.clip(
+        np.full((1000, 1400, 3), (120, 95, 75), dtype=np.int16)
+        + rng.integers(-18, 18, size=(1000, 1400, 3), dtype=np.int16),
+        0,
+        255,
+    ).astype(np.uint8)
+    small_card_path = tmp_path / "small_card.png"
+    render_card_image(
+        small_card_path,
+        [("APEX TECH", 40, 50, 30, (15, 23, 42)), ("9825011223", 40, 120, 24, (15, 23, 42))],
+        width=520,
+        height=300,
+    )
+    small_card = cv2.imread(str(small_card_path))
+    noisy_desk[350:650, 440:960] = small_card
+    warped_noisy, corrected_noisy = _detect_and_warp_card(noisy_desk)
+    assert corrected_noisy is True
+    nh, nw = warped_noisy.shape[:2]
+    assert 490 <= nw <= 570
+    assert 280 <= nh <= 340

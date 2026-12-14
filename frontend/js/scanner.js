@@ -515,8 +515,9 @@ async function initScanner() {
         const gy = (gr.top - sr.top + offY) / scale;
         const gw = gr.width / scale;
         const gh = gr.height / scale;
-        const padX = gw * 0.06;
-        const padY = gh * 0.08;
+        // Crop tightly to the visible card guide frame (tiny 1.5-2% margin so edges don't clip)
+        const padX = gw * 0.015;
+        const padY = gh * 0.02;
         sx = Math.max(0, Math.round(gx - padX));
         sy = Math.max(0, Math.round(gy - padY));
         sw = Math.min(video.videoWidth - sx, Math.round(gw + padX * 2));

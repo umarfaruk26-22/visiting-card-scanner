@@ -70,7 +70,8 @@ def _detect_and_warp_card(img: np.ndarray) -> Tuple[np.ndarray, bool]:
 
     gray = cv2.cvtColor(small, cv2.COLOR_BGR2GRAY)
     blurred = cv2.GaussianBlur(gray, (5, 5), 0)
-    strong_edges = cv2.Canny(blurred, 80, 200)
+    sobel_x = np.abs(cv2.Sobel(blurred, cv2.CV_32F, 1, 0, ksize=3))
+    strong_text_edges = sobel_x > 110.0
 
     # Multi-channel LAB edges catch colored cards on neutral desks & vice versa
     lab = cv2.cvtColor(small, cv2.COLOR_BGR2LAB)
@@ -82,6 +83,20 @@ def _detect_and_warp_card(img: np.ndarray) -> Tuple[np.ndarray, bool]:
         cv2.Canny(b_ch, 30, 100),
     ])
 
+    # Background-color distance mask (samples outer 4% border ring as desk/hand background)
+    bw = max(4, int(sw * 0.04))
+    bh = max(4, int(sh * 0.04))
+    border_lab = np.concatenate([
+        lab_blur[:bh, :].reshape(-1, 3),
+        lab_blur[-bh:, :].reshape(-1, 3),
+        lab_blur[:, :bw].reshape(-1, 3),
+        lab_blur[:, -bw:].reshape(-1, 3),
+    ], axis=0)
+    bg_median = np.median(border_lab, axis=0).astype(np.float32)
+    lab_dist = np.linalg.norm(lab_blur.astype(np.float32) - bg_median, axis=2)
+    lab_dist_u8 = np.clip(lab_dist * (255.0 / max(1.0, float(np.percentile(lab_dist, 99)))), 0, 255).astype(np.uint8)
+    _, bg_fg_mask = cv2.threshold(lab_dist_u8, 0, 255, cv2.THRESH_BINARY + cv2.THRESH_OTSU)
+
     canny_soft = cv2.Canny(blurred, 40, 130)
     adapt = cv2.adaptiveThreshold(
         blurred, 255, cv2.ADAPTIVE_THRESH_GAUSSIAN_C, cv2.THRESH_BINARY_INV, 21, 5
@@ -91,6 +106,7 @@ def _detect_and_warp_card(img: np.ndarray) -> Tuple[np.ndarray, bool]:
     k_dilate = cv2.getStructuringElement(cv2.MORPH_RECT, (3, 3))
 
     candidate_maps = [
+        cv2.morphologyEx(cv2.morphologyEx(bg_fg_mask, cv2.MORPH_CLOSE, k_close, iterations=2), cv2.MORPH_OPEN, k_dilate, iterations=1),
         cv2.morphologyEx(cv2.dilate(canny_soft, k_dilate, iterations=1), cv2.MORPH_CLOSE, k_close, iterations=2),
         cv2.morphologyEx(cv2.dilate(lab_edges, k_dilate, iterations=1), cv2.MORPH_CLOSE, k_close, iterations=2),
         cv2.morphologyEx(adapt, cv2.MORPH_CLOSE, k_close, iterations=1),
@@ -106,7 +122,7 @@ def _detect_and_warp_card(img: np.ndarray) -> Tuple[np.ndarray, bool]:
             continue
         for cnt in sorted(contours, key=cv2.contourArea, reverse=True)[:5]:
             area = cv2.contourArea(cnt)
-            if area < small_area * 0.24 or area > small_area * 0.91:
+            if area < small_area * 0.08 or area > small_area * 0.94:
                 continue
 
             peri = cv2.arcLength(cnt, True)
@@ -121,7 +137,7 @@ def _detect_and_warp_card(img: np.ndarray) -> Tuple[np.ndarray, bool]:
                 # Fallback for rounded-corner cards: fit minimum-area bounding rectangle
                 min_rect = cv2.minAreaRect(cnt)
                 rw, rh = min_rect[1]
-                if rw <= 0 or rh <= 0 or (area / (rw * rh)) < 0.80:
+                if rw <= 0 or rh <= 0 or (area / (rw * rh)) < 0.78:
                     continue
                 quad_small = cv2.boxPoints(min_rect).astype("float32")
 
@@ -133,25 +149,25 @@ def _detect_and_warp_card(img: np.ndarray) -> Tuple[np.ndarray, bool]:
             sh_b = float(np.linalg.norm(stl - sbl))
             s_max_w = max(sw_a, sw_b)
             s_max_h = max(sh_a, sh_b)
-            if s_max_w < 120 or s_max_h < 70:
+            if s_max_w < 110 or s_max_h < 65:
                 continue
 
             aspect = max(s_max_w, s_max_h) / max(1.0, min(s_max_w, s_max_h))
-            if aspect < 1.15 or aspect > 2.4:
+            if aspect < 1.15 or aspect > 2.45:
                 continue
 
             fill_ratio = area / max(1.0, s_max_w * s_max_h)
-            if fill_ratio < 0.78:
+            if fill_ratio < 0.76:
                 continue
 
-            # Guard: avoid cropping an inner panel when strong text/graphics exist outside the quad
+            # Guard: avoid cropping an inner panel when sharp printed text exists outside the quad
             mask = np.zeros((sh, sw), dtype=np.uint8)
             cv2.fillConvexPoly(mask, rect_small.astype(np.int32), 255)
             mask_dilated = cv2.dilate(mask, cv2.getStructuringElement(cv2.MORPH_RECT, (11, 11)))
             outside_mask = mask_dilated == 0
             if np.any(outside_mask):
-                outside_edge_density = float(np.mean(strong_edges[outside_mask] > 0))
-                if outside_edge_density > 0.06:
+                outside_text_density = float(np.mean(strong_text_edges[outside_mask]))
+                if outside_text_density > 0.085:
                     continue
 
             rect_orig = _expand_quad_slightly(rect_small / scale, w, h, margin=0.018)
