@@ -750,18 +750,28 @@ def _is_company_line(text: str) -> bool:
     return False
 
 
-def _is_address_line(text: str) -> bool:
-    low = f" {text.lower().strip()} "
+def _has_street_or_pincode(text: str) -> bool:
+    """Return True if text has a pincode or explicit street/building address marker (not just a city/state name)."""
     if PINCODE_RE.search(text):
         return True
+    low = f" {text.lower().strip()} "
     if any(re.search(rf"(?<![a-z]){re.escape(kw)}(?![a-z])", low) for kw in ADDRESS_KEYWORDS):
         return True
+    if text.count(",") >= 2 and re.search(r"\d", text):
+        return True
+    return False
+
+
+def _is_address_line(text: str) -> bool:
+    low = f" {text.lower().strip()} "
+    if _has_street_or_pincode(text):
+        return True
+    # A company name containing a city/state (e.g. "Vapi Polymers Pvt. Ltd.") is a company, not an address
+    if _is_company_line(text):
+        return False
     if any(re.search(rf"(?<![a-z]){re.escape(st)}(?![a-z])", low) for st in INDIAN_STATES):
         return True
     if any(re.search(rf"(?<![a-z]){re.escape(ct)}(?![a-z])", low) for ct in MAJOR_CITIES):
-        return True
-    # Multiple comma-separated address segments with digits
-    if text.count(",") >= 2 and re.search(r"\d", text):
         return True
     return False
 

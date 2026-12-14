@@ -241,6 +241,8 @@ def test_email_url_whitespace_healing_and_extended_cities():
     ]
     res = extract_fields_from_ocr_lines(lines)
     f = res["fields"]
+    assert f["company_name"] == "VAPI POLYMERS PVT. LTD."
+    assert f["full_name"] == "Suresh Desai"
     assert f["email"] == "suresh@vapipolymers.com"
     assert f["website"] == "www.vapipolymers.com"
     assert f["city"] == "Vapi"
