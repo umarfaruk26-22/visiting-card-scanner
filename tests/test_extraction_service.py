@@ -229,3 +229,20 @@ def test_adinath_plastic_catalog_filter_opp_dot_and_delhi_darwaja_state():
     assert f["pincode"] == "380004"
     assert "Opp. Sarkari Litho Press" in (f["address"] or "")
     assert res["conflicts"].get("full_name") == ["Hardik Shah", "Maulik Shah"]
+
+
+def test_email_url_whitespace_healing_and_extended_cities():
+    lines = [
+        _mk_line("VAPI POLYMERS PVT. LTD.", y=40, height=34, side="front"),
+        _mk_line("Suresh Desai", y=110, height=28, side="front"),
+        _mk_line("Email: suresh @vapipolymers. com", y=160, height=22, side="front"),
+        _mk_line("Web: www. vapipolymers.com", y=200, height=22, side="front"),
+        _mk_line("Plot 9, GIDC Phase II, Vapi 396195", y=240, height=22, side="front"),
+    ]
+    res = extract_fields_from_ocr_lines(lines)
+    f = res["fields"]
+    assert f["email"] == "suresh@vapipolymers.com"
+    assert f["website"] == "www.vapipolymers.com"
+    assert f["city"] == "Vapi"
+    assert f["state"] == "Gujarat"
+    assert f["pincode"] == "396195"

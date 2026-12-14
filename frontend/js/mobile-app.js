@@ -642,11 +642,37 @@ async function init() {
   document.getElementById("camera-capture-btn").addEventListener("click", async () => {
     const v = document.getElementById("camera-video");
     if (!v.videoWidth) return;
+    const stage = document.getElementById("camera-stage");
+    const guide = document.getElementById("camera-guide");
+    const autoFrame = document.getElementById("camera-auto-frame")?.checked ?? true;
+
+    let sx = 0, sy = 0, sw = v.videoWidth, sh = v.videoHeight;
+    if (autoFrame && stage && guide) {
+      const sr = stage.getBoundingClientRect();
+      const gr = guide.getBoundingClientRect();
+      if (sr.width > 0 && sr.height > 0 && gr.width > 0 && gr.height > 0) {
+        const scale = Math.max(sr.width / v.videoWidth, sr.height / v.videoHeight);
+        const offX = (v.videoWidth * scale - sr.width) / 2;
+        const offY = (v.videoHeight * scale - sr.height) / 2;
+        const gx = (gr.left - sr.left + offX) / scale;
+        const gy = (gr.top - sr.top + offY) / scale;
+        const gw = gr.width / scale;
+        const gh = gr.height / scale;
+        // Keep ~6% safety padding around the guide box so card edges never clip
+        const padX = gw * 0.06;
+        const padY = gh * 0.08;
+        sx = Math.max(0, Math.round(gx - padX));
+        sy = Math.max(0, Math.round(gy - padY));
+        sw = Math.min(v.videoWidth - sx, Math.round(gw + padX * 2));
+        sh = Math.min(v.videoHeight - sy, Math.round(gh + padY * 2));
+      }
+    }
+
     const c = document.createElement("canvas");
-    c.width = v.videoWidth;
-    c.height = v.videoHeight;
-    c.getContext("2d").drawImage(v, 0, 0);
-    const blob = await new Promise((resolve) => c.toBlob(resolve, "image/jpeg", 0.92));
+    c.width = Math.max(1, sw);
+    c.height = Math.max(1, sh);
+    c.getContext("2d").drawImage(v, sx, sy, sw, sh, 0, 0, c.width, c.height);
+    const blob = await new Promise((resolve) => c.toBlob(resolve, "image/jpeg", 0.93));
     stopCamera();
     document.getElementById("camera-modal").classList.remove("open");
     await setSlotImage(state.cameraTarget, blob, `${state.cameraTarget}_${Date.now()}.jpg`);

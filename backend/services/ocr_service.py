@@ -94,7 +94,9 @@ def _dedupe_overlapping_lines(lines: List[OCRLine]) -> List[OCRLine]:
                 continue
             inter_w = max(0.0, min(ax2, bx2) - max(ax1, bx1))
             inter_h = max(0.0, min(ay2, by2) - max(ay1, by1))
-            if (inter_w / b_w) >= 0.70 and (inter_h / b_h) >= 0.55 and b_norm in a_norm.split():
+            if (inter_w / b_w) >= 0.70 and (inter_h / b_h) >= 0.55 and (
+                b_norm in a_norm.split() or (b_w < a_w * 0.90 and b_norm in a_norm)
+            ):
                 keep[j] = False
 
     return [l for idx, l in enumerate(lines) if keep[idx]]
@@ -352,7 +354,7 @@ class OCRService:
             if (
                 target != original_path
                 and original_path.exists()
-                and (not lines or len(lines) < 3 or avg_proc_conf < 0.78)
+                and (not lines or len(lines) < 4 or avg_proc_conf < 0.85)
             ):
                 orig_lines = self._run_predict_raw(original_path)
                 proc_score = sum(len(l.text) * l.confidence for l in lines)

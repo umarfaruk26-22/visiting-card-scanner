@@ -2,7 +2,10 @@
 
 from pathlib import Path
 
-from backend.services.image_service import preprocess_card_image
+import cv2
+import numpy as np
+
+from backend.services.image_service import _detect_and_warp_card, preprocess_card_image
 from tests.card_generator import render_card_image
 
 
@@ -54,3 +57,32 @@ def test_low_resolution_warning_and_upscale(tmp_path: Path):
     assert res.quality_status == "poor"
     assert "resolution" in (res.quality_message or "").lower()
     assert small_proc.exists()
+
+
+def test_auto_crop_card_on_desk_without_clipping_inner_card(tmp_path: Path):
+    # Create a white visiting card centered on a dark desk background (simulating mobile camera shot)
+    desk = np.full((900, 1200, 3), (45, 52, 62), dtype=np.uint8)
+    card_path = tmp_path / "inner_card.png"
+    render_card_image(
+        card_path,
+        [
+            ("SOLAR TECH INDUSTRIES", 50, 60, 34, (15, 23, 42)),
+            ("Rohan Shah", 50, 140, 30, (15, 23, 42)),
+            ("+91 98250 12345", 50, 220, 24, (15, 23, 42)),
+        ],
+        width=700,
+        height=400,
+    )
+    card_bgr = cv2.imread(str(card_path))
+    desk[250:650, 250:950] = card_bgr
+
+    warped, corrected = _detect_and_warp_card(desk)
+    assert corrected is True
+    wh, ww = warped.shape[:2]
+    assert 650 <= ww <= 760
+    assert 370 <= wh <= 440
+
+    # Ensure full-frame card with text near borders is NOT erroneously inner-cropped
+    warped_full, corrected_full = _detect_and_warp_card(card_bgr)
+    assert corrected_full is False
+    assert warped_full.shape[:2] == card_bgr.shape[:2]

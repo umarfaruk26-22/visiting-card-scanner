@@ -499,11 +499,36 @@ async function initScanner() {
   document.getElementById("camera-capture-btn").addEventListener("click", async () => {
     const video = document.getElementById("camera-video");
     if (!video.videoWidth) return;
+    const stage = document.getElementById("camera-stage");
+    const guide = document.getElementById("camera-guide");
+    const autoFrame = document.getElementById("camera-auto-frame")?.checked ?? true;
+
+    let sx = 0, sy = 0, sw = video.videoWidth, sh = video.videoHeight;
+    if (autoFrame && stage && guide) {
+      const sr = stage.getBoundingClientRect();
+      const gr = guide.getBoundingClientRect();
+      if (sr.width > 0 && sr.height > 0 && gr.width > 0 && gr.height > 0) {
+        const scale = Math.max(sr.width / video.videoWidth, sr.height / video.videoHeight);
+        const offX = (video.videoWidth * scale - sr.width) / 2;
+        const offY = (video.videoHeight * scale - sr.height) / 2;
+        const gx = (gr.left - sr.left + offX) / scale;
+        const gy = (gr.top - sr.top + offY) / scale;
+        const gw = gr.width / scale;
+        const gh = gr.height / scale;
+        const padX = gw * 0.06;
+        const padY = gh * 0.08;
+        sx = Math.max(0, Math.round(gx - padX));
+        sy = Math.max(0, Math.round(gy - padY));
+        sw = Math.min(video.videoWidth - sx, Math.round(gw + padX * 2));
+        sh = Math.min(video.videoHeight - sy, Math.round(gh + padY * 2));
+      }
+    }
+
     const canvas = document.createElement("canvas");
-    canvas.width = video.videoWidth;
-    canvas.height = video.videoHeight;
-    canvas.getContext("2d").drawImage(video, 0, 0);
-    const blob = await new Promise((resolve) => canvas.toBlob(resolve, "image/jpeg", 0.92));
+    canvas.width = Math.max(1, sw);
+    canvas.height = Math.max(1, sh);
+    canvas.getContext("2d").drawImage(video, sx, sy, sw, sh, 0, 0, canvas.width, canvas.height);
+    const blob = await new Promise((resolve) => canvas.toBlob(resolve, "image/jpeg", 0.93));
     await setSlotImage(state.cameraTarget, blob, `${state.cameraTarget}_${Date.now()}.jpg`);
     closeCameraModal();
   });

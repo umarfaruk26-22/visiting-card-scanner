@@ -499,8 +499,81 @@ MAJOR_CITIES: Dict[str, Tuple[str, Optional[str]]] = {
     "ahmedabad": ("Ahmedabad", "Gujarat"),
     "surat": ("Surat", "Gujarat"),
     "vadodara": ("Vadodara", "Gujarat"),
+    "baroda": ("Vadodara", "Gujarat"),
     "rajkot": ("Rajkot", "Gujarat"),
     "gandhinagar": ("Gandhinagar", "Gujarat"),
+    "bhavnagar": ("Bhavnagar", "Gujarat"),
+    "jamnagar": ("Jamnagar", "Gujarat"),
+    "junagadh": ("Junagadh", "Gujarat"),
+    "anand": ("Anand", "Gujarat"),
+    "vapi": ("Vapi", "Gujarat"),
+    "ankleshwar": ("Ankleshwar", "Gujarat"),
+    "bharuch": ("Bharuch", "Gujarat"),
+    "mehsana": ("Mehsana", "Gujarat"),
+    "morbi": ("Morbi", "Gujarat"),
+    "gandhidham": ("Gandhidham", "Gujarat"),
+    "kalyan": ("Kalyan", "Maharashtra"),
+    "dombivli": ("Dombivli", "Maharashtra"),
+    "bhiwandi": ("Bhiwandi", "Maharashtra"),
+    "panvel": ("Panvel", "Maharashtra"),
+    "vasai": ("Vasai", "Maharashtra"),
+    "virar": ("Virar", "Maharashtra"),
+    "kolhapur": ("Kolhapur", "Maharashtra"),
+    "solapur": ("Solapur", "Maharashtra"),
+    "amravati": ("Amravati", "Maharashtra"),
+    "jalgaon": ("Jalgaon", "Maharashtra"),
+    "sangli": ("Sangli", "Maharashtra"),
+    "satara": ("Satara", "Maharashtra"),
+    "chhatrapati sambhajinagar": ("Chhatrapati Sambhajinagar", "Maharashtra"),
+    "pimpri": ("Pimpri-Chinchwad", "Maharashtra"),
+    "chinchwad": ("Pimpri-Chinchwad", "Maharashtra"),
+    "kota": ("Kota", "Rajasthan"),
+    "ajmer": ("Ajmer", "Rajasthan"),
+    "bikaner": ("Bikaner", "Rajasthan"),
+    "jalandhar": ("Jalandhar", "Punjab"),
+    "patiala": ("Patiala", "Punjab"),
+    "mohali": ("Mohali", "Punjab"),
+    "panchkula": ("Panchkula", "Haryana"),
+    "ambala": ("Ambala", "Haryana"),
+    "panipat": ("Panipat", "Haryana"),
+    "karnal": ("Karnal", "Haryana"),
+    "sonipat": ("Sonipat", "Haryana"),
+    "rohtak": ("Rohtak", "Haryana"),
+    "meerut": ("Meerut", "Uttar Pradesh"),
+    "moradabad": ("Moradabad", "Uttar Pradesh"),
+    "bareilly": ("Bareilly", "Uttar Pradesh"),
+    "aligarh": ("Aligarh", "Uttar Pradesh"),
+    "gorakhpur": ("Gorakhpur", "Uttar Pradesh"),
+    "prayagraj": ("Prayagraj", "Uttar Pradesh"),
+    "allahabad": ("Prayagraj", "Uttar Pradesh"),
+    "jabalpur": ("Jabalpur", "Madhya Pradesh"),
+    "gwalior": ("Gwalior", "Madhya Pradesh"),
+    "ujjain": ("Ujjain", "Madhya Pradesh"),
+    "bilaspur": ("Bilaspur", "Chhattisgarh"),
+    "jamshedpur": ("Jamshedpur", "Jharkhand"),
+    "dhanbad": ("Dhanbad", "Jharkhand"),
+    "bokaro": ("Bokaro", "Jharkhand"),
+    "siliguri": ("Siliguri", "West Bengal"),
+    "howrah": ("Howrah", "West Bengal"),
+    "durgapur": ("Durgapur", "West Bengal"),
+    "asansol": ("Asansol", "West Bengal"),
+    "tiruchirappalli": ("Tiruchirappalli", "Tamil Nadu"),
+    "trichy": ("Tiruchirappalli", "Tamil Nadu"),
+    "salem": ("Salem", "Tamil Nadu"),
+    "erode": ("Erode", "Tamil Nadu"),
+    "tiruppur": ("Tiruppur", "Tamil Nadu"),
+    "vellore": ("Vellore", "Tamil Nadu"),
+    "hubli": ("Hubballi", "Karnataka"),
+    "hubballi": ("Hubballi", "Karnataka"),
+    "belagavi": ("Belagavi", "Karnataka"),
+    "belgaum": ("Belagavi", "Karnataka"),
+    "warangal": ("Warangal", "Telangana"),
+    "guntur": ("Guntur", "Andhra Pradesh"),
+    "tirupati": ("Tirupati", "Andhra Pradesh"),
+    "kozhikode": ("Kozhikode", "Kerala"),
+    "calicut": ("Kozhikode", "Kerala"),
+    "thrissur": ("Thrissur", "Kerala"),
+    "ernakulam": ("Ernakulam", "Kerala"),
     "kolkata": ("Kolkata", "West Bengal"),
     "jaipur": ("Jaipur", "Rajasthan"),
     "udaipur": ("Udaipur", "Rajasthan"),
@@ -1184,20 +1257,32 @@ def extract_fields_from_ocr_lines(lines: List[OCRLine]) -> Dict[str, Any]:
             remainder_text = GST_LABEL_RE.sub(" ", remainder_text)
             line_consumed = True
 
-        # 2. Email extraction
-        email_matches = EMAIL_RE.findall(raw_text)
+        # 2. Email extraction (heal accidental OCR whitespace around @ or before TLD)
+        email_scan_text = re.sub(
+            r"([a-zA-Z0-9._%+\-]+)\s*@\s*([a-zA-Z0-9.\-]+)",
+            r"\1@\2",
+            raw_text,
+        )
+        email_scan_text = re.sub(
+            r"(@[a-zA-Z0-9.\-]+?)\s*\.\s*(com|in|co\.in|org|net|io|ai)\b",
+            r"\1.\2",
+            email_scan_text,
+            flags=re.IGNORECASE,
+        )
+        email_matches = EMAIL_RE.findall(email_scan_text)
         if email_matches:
             for em in email_matches:
                 em_clean = em.strip().lower()
                 if em_clean not in seen_emails:
                     seen_emails.add(em_clean)
                     email_entries.append((em_clean, min(0.99, line_conf)))
-            remainder_text = EMAIL_RE.sub(" ", remainder_text)
+            remainder_text = EMAIL_RE.sub(" ", email_scan_text)
             remainder_text = EMAIL_LABEL_RE.sub(" ", remainder_text)
             line_consumed = True
 
         # 3. Social media & Website extraction (skip domains belonging to emails and degree abbreviations)
-        text_without_emails = EMAIL_RE.sub(" ", raw_text)
+        text_without_emails = EMAIL_RE.sub(" ", email_scan_text)
+        text_without_emails = re.sub(r"\b(https?://|www\.)\s+", r"\1", text_without_emails, flags=re.IGNORECASE)
         url_matches = URL_RE.findall(text_without_emails)
         if url_matches:
             matched_any_url = False

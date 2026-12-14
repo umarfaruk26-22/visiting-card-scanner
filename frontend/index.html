@@ -395,10 +395,15 @@
         <div id="camera-modal-title" class="card-title">Capture Visiting Card</div>
         <button id="camera-close-btn" class="btn btn-secondary btn-sm" type="button">Close</button>
       </div>
-      <div class="camera-stage">
+      <div class="camera-stage" id="camera-stage">
         <video id="camera-video" autoplay playsinline muted></video>
-        <div class="camera-guide"></div>
+        <div class="camera-guide" id="camera-guide"></div>
+        <div class="camera-guide-hint">Fit card inside frame</div>
       </div>
+      <label style="display:flex;align-items:center;gap:8px;font-size:12.5px;color:var(--text-secondary);margin-bottom:10px;cursor:pointer;">
+        <input id="camera-auto-frame" type="checkbox" checked />
+        <span>Auto-center &amp; crop to card frame</span>
+      </label>
       <div style="display:flex;gap:10px;">
         <button id="camera-capture-btn" class="btn btn-primary btn-lg" style="flex:1;" type="button">Capture</button>
         <button id="camera-switch-btn" class="btn btn-secondary" type="button">Flip</button>

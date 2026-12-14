@@ -38,83 +38,151 @@ def _order_quad_points(pts: np.ndarray) -> np.ndarray:
     return rect
 
 
-def _detect_and_warp_card(img: np.ndarray) -> Tuple[np.ndarray, bool]:
-    """Attempt card boundary detection and 4-point perspective correction.
+def _expand_quad_slightly(rect: np.ndarray, img_w: int, img_h: int, margin: float = 0.018) -> np.ndarray:
+    """Expand a 4-point quad slightly around its centroid so border text is never clipped."""
+    center = rect.mean(axis=0)
+    expanded = center + (rect - center) * (1.0 + margin)
+    expanded[:, 0] = np.clip(expanded[:, 0], 0.0, float(max(0, img_w - 1)))
+    expanded[:, 1] = np.clip(expanded[:, 1], 0.0, float(max(0, img_h - 1)))
+    return expanded.astype("float32")
 
-    Returns (warped_or_original_img, was_corrected).
+
+def _detect_and_warp_card(img: np.ndarray) -> Tuple[np.ndarray, bool]:
+    """Attempt multi-strategy card boundary detection and 4-point perspective correction.
+
+    Tries grayscale Canny, LAB multi-channel Canny, and adaptive threshold contours
+    (including minAreaRect fallback for rounded corners), while guarding against
+    cropping inner rectangles when the card already fills the frame.
     """
     h, w = img.shape[:2]
     img_area = float(h * w)
     if img_area <= 0:
         return img, False
 
-    # Work on a downscaled copy for stable edge detection
+    # Work on a downscaled copy for stable edge & contour detection
     scale = 1.0
     max_dim = max(h, w)
     if max_dim > 900:
         scale = 900.0 / max_dim
-    small = cv2.resize(img, (int(w * scale), int(h * scale)), interpolation=cv2.INTER_AREA)
+    small = cv2.resize(img, (max(1, int(w * scale)), max(1, int(h * scale))), interpolation=cv2.INTER_AREA)
+    sh, sw = small.shape[:2]
+    small_area = float(sh * sw)
 
     gray = cv2.cvtColor(small, cv2.COLOR_BGR2GRAY)
     blurred = cv2.GaussianBlur(gray, (5, 5), 0)
-    edged = cv2.Canny(blurred, 50, 150)
-    kernel = cv2.getStructuringElement(cv2.MORPH_RECT, (5, 5))
-    closed = cv2.morphologyEx(edged, cv2.MORPH_CLOSE, kernel, iterations=2)
+    strong_edges = cv2.Canny(blurred, 80, 200)
 
-    contours, _ = cv2.findContours(closed, cv2.RETR_EXTERNAL, cv2.CHAIN_APPROX_SIMPLE)
-    if not contours:
-        return img, False
+    # Multi-channel LAB edges catch colored cards on neutral desks & vice versa
+    lab = cv2.cvtColor(small, cv2.COLOR_BGR2LAB)
+    lab_blur = cv2.GaussianBlur(lab, (5, 5), 0)
+    l_ch, a_ch, b_ch = cv2.split(lab_blur)
+    lab_edges = np.maximum.reduce([
+        cv2.Canny(l_ch, 35, 120),
+        cv2.Canny(a_ch, 30, 100),
+        cv2.Canny(b_ch, 30, 100),
+    ])
 
-    contours = sorted(contours, key=cv2.contourArea, reverse=True)[:5]
-    small_area = float(small.shape[0] * small.shape[1])
+    canny_soft = cv2.Canny(blurred, 40, 130)
+    adapt = cv2.adaptiveThreshold(
+        blurred, 255, cv2.ADAPTIVE_THRESH_GAUSSIAN_C, cv2.THRESH_BINARY_INV, 21, 5
+    )
 
-    for cnt in contours:
-        area = cv2.contourArea(cnt)
-        # Only warp if detected quadrilateral is clearly a card inside a larger background
-        if area < small_area * 0.35 or area > small_area * 0.90:
+    k_close = cv2.getStructuringElement(cv2.MORPH_RECT, (7, 7))
+    k_dilate = cv2.getStructuringElement(cv2.MORPH_RECT, (3, 3))
+
+    candidate_maps = [
+        cv2.morphologyEx(cv2.dilate(canny_soft, k_dilate, iterations=1), cv2.MORPH_CLOSE, k_close, iterations=2),
+        cv2.morphologyEx(cv2.dilate(lab_edges, k_dilate, iterations=1), cv2.MORPH_CLOSE, k_close, iterations=2),
+        cv2.morphologyEx(adapt, cv2.MORPH_CLOSE, k_close, iterations=1),
+    ]
+
+    best_score = -1.0
+    best_rect: Optional[np.ndarray] = None
+    best_dims: Tuple[int, int] = (0, 0)
+
+    for cmap in candidate_maps:
+        contours, _ = cv2.findContours(cmap, cv2.RETR_EXTERNAL, cv2.CHAIN_APPROX_SIMPLE)
+        if not contours:
             continue
-        peri = cv2.arcLength(cnt, True)
-        approx = cv2.approxPolyDP(cnt, 0.02 * peri, True)
-        if len(approx) == 4 and cv2.isContourConvex(approx):
-            pts = (approx.reshape(4, 2).astype("float32")) / scale
-            rect = _order_quad_points(pts)
-            (tl, tr, br, bl) = rect
-
-            width_a = np.linalg.norm(br - bl)
-            width_b = np.linalg.norm(tr - tl)
-            max_w = int(max(width_a, width_b))
-
-            height_a = np.linalg.norm(tr - br)
-            height_b = np.linalg.norm(tl - bl)
-            max_h = int(max(height_a, height_b))
-
-            if max_w < 200 or max_h < 120:
+        for cnt in sorted(contours, key=cv2.contourArea, reverse=True)[:5]:
+            area = cv2.contourArea(cnt)
+            if area < small_area * 0.24 or area > small_area * 0.91:
                 continue
 
-            # Standard visiting card proportions (~1.15:1 to 2.4:1); avoid cropping inner banners/strips
-            aspect = max(max_w, max_h) / max(1, min(max_w, max_h))
+            peri = cv2.arcLength(cnt, True)
+            quad_small: Optional[np.ndarray] = None
+            for eps in (0.02, 0.035):
+                approx = cv2.approxPolyDP(cnt, eps * peri, True)
+                if len(approx) == 4 and cv2.isContourConvex(approx):
+                    quad_small = approx.reshape(4, 2).astype("float32")
+                    break
+
+            if quad_small is None:
+                # Fallback for rounded-corner cards: fit minimum-area bounding rectangle
+                min_rect = cv2.minAreaRect(cnt)
+                rw, rh = min_rect[1]
+                if rw <= 0 or rh <= 0 or (area / (rw * rh)) < 0.80:
+                    continue
+                quad_small = cv2.boxPoints(min_rect).astype("float32")
+
+            rect_small = _order_quad_points(quad_small)
+            (stl, str_, sbr, sbl) = rect_small
+            sw_a = float(np.linalg.norm(sbr - sbl))
+            sw_b = float(np.linalg.norm(str_ - stl))
+            sh_a = float(np.linalg.norm(str_ - sbr))
+            sh_b = float(np.linalg.norm(stl - sbl))
+            s_max_w = max(sw_a, sw_b)
+            s_max_h = max(sh_a, sh_b)
+            if s_max_w < 120 or s_max_h < 70:
+                continue
+
+            aspect = max(s_max_w, s_max_h) / max(1.0, min(s_max_w, s_max_h))
             if aspect < 1.15 or aspect > 2.4:
                 continue
 
-            # Ensure contour genuinely fills its bounding rect (reject irregular interior shapes)
-            rect_area = max(1.0, float(max_w * max_h) * (scale * scale))
-            if (area / rect_area) < 0.78:
+            fill_ratio = area / max(1.0, s_max_w * s_max_h)
+            if fill_ratio < 0.78:
                 continue
 
-            dst = np.array(
-                [
-                    [0, 0],
-                    [max_w - 1, 0],
-                    [max_w - 1, max_h - 1],
-                    [0, max_h - 1],
-                ],
-                dtype="float32",
-            )
-            matrix = cv2.getPerspectiveTransform(rect, dst)
-            warped = cv2.warpPerspective(
-                img, matrix, (max_w, max_h), flags=cv2.INTER_CUBIC
-            )
-            return warped, True
+            # Guard: avoid cropping an inner panel when strong text/graphics exist outside the quad
+            mask = np.zeros((sh, sw), dtype=np.uint8)
+            cv2.fillConvexPoly(mask, rect_small.astype(np.int32), 255)
+            mask_dilated = cv2.dilate(mask, cv2.getStructuringElement(cv2.MORPH_RECT, (11, 11)))
+            outside_mask = mask_dilated == 0
+            if np.any(outside_mask):
+                outside_edge_density = float(np.mean(strong_edges[outside_mask] > 0))
+                if outside_edge_density > 0.06:
+                    continue
+
+            rect_orig = _expand_quad_slightly(rect_small / scale, w, h, margin=0.018)
+            (tl, tr, br, bl) = rect_orig
+            max_w = int(max(np.linalg.norm(br - bl), np.linalg.norm(tr - tl)))
+            max_h = int(max(np.linalg.norm(tr - br), np.linalg.norm(tl - bl)))
+            if max_w < 200 or max_h < 120:
+                continue
+
+            score = area * fill_ratio
+            if score > best_score:
+                best_score = score
+                best_rect = rect_orig
+                best_dims = (max_w, max_h)
+
+    if best_rect is not None:
+        max_w, max_h = best_dims
+        dst = np.array(
+            [
+                [0, 0],
+                [max_w - 1, 0],
+                [max_w - 1, max_h - 1],
+                [0, max_h - 1],
+            ],
+            dtype="float32",
+        )
+        matrix = cv2.getPerspectiveTransform(best_rect, dst)
+        warped = cv2.warpPerspective(
+            img, matrix, (max_w, max_h), flags=cv2.INTER_CUBIC
+        )
+        return warped, True
 
     return img, False
 
